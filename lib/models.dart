@@ -1307,6 +1307,3 @@ class TransporterOwnerProfileModel {
     setupPin: map['setupPin'] ?? map['setup_pin'] ?? '1111',
   );
 }
-```[cite: 27, 32]
-
-Say **"Next"** when you're ready for `cloud_sync.dart` by itself.
