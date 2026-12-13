@@ -40,15 +40,6 @@ jobs:
           os.makedirs('lib', exist_ok=True)
           os.makedirs('output_apks', exist_ok=True)
 
-          # Auto-repair any browser-stripped Dart generic angle brackets in lib/*.dart
-          for fname in dart_files:
-              p = os.path.join('lib', fname)
-              with open(p, 'r', encoding='utf-8') as f:
-                  txt = f.read()
-              txt = txt.replace('final remaining = >[];', 'final List> remaining = [];')
-              txt = txt.replace('return >[];', 'return >[];')
-              with open(p, 'w', encoding='utf-8') as f:
-                  f.write(txt)
           # Support placing the 8 .dart files either in root lib/ or in flutter_android_source/lib/
           dart_files = [
               'models.dart',
@@ -71,7 +62,19 @@ jobs:
                   print(f'Verified {dst} ({os.path.getsize(dst)} bytes)')
               else:
                   raise FileNotFoundError(f'Missing required Dart file: {dst} (or {src_alt})')
-
+          
+          # Auto-repair any browser-stripped Dart generic angle brackets using hex escapes
+          import re
+          lt, gt = chr(60), chr(62)
+          for fname in dart_files:
+              p = os.path.join('lib', fname)
+              with open(p, 'r', encoding='utf-8') as f:
+                  txt = f.read()
+              txt = re.sub(r'final\s+remaining\s*=\s*>?\[\];', f'final List{lt}Map{lt}String, dynamic{gt}{gt} remaining = [];', txt)
+              txt = re.sub(r'return\s+>?\[\];', f'return {lt}Map{lt}String, dynamic{gt}{gt}[];', txt)
+              with open(p, 'w', encoding='utf-8') as f:
+                  f.write(txt)
+          
           # Inject SUPABASE_URL and SUPABASE_ANON_KEY from GitHub Repository Secrets
           sb_url = os.environ.get('SUPABASE_URL', '').strip()
           sb_key = os.environ.get('SUPABASE_ANON_KEY', '').strip()
