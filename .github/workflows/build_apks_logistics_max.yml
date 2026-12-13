@@ -69,8 +69,6 @@ jobs:
               p = os.path.join('lib', fname)
               with open(p, 'r', encoding='utf-8') as f:
                   txt = f.read()
-              txt = re.sub(r'final\s+[^;\n]*remaining\s*=\s*[^;\n]*\[\];', 'var remaining = [];', txt)
-              txt = re.sub(r'return\s+>+\[\];', 'return [];', txt)
               txt = re.sub(r'static\s+Future<List[^>\n]*>\s+_readQueue\(\)\s+async\s*\{', 'static Future<List<dynamic>> _readQueue() async {', txt)
               txt = re.sub(r'static\s+Future<void>\s+_writeQueue\([^)\n]*\)\s+async\s*\{', 'static Future<void> _writeQueue(List<dynamic> list) async {', txt)
               txt = re.sub(r'final\s+[^;\n]*remaining\s*=\s*[^;\n]*\[\];', 'var remaining = [];', txt)
