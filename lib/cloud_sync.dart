@@ -621,7 +621,7 @@ class CloudSyncService {
         uploadUri,
         headers: {
           "apikey": supabaseAnonKey.trim(),
-          "Authorization": "Bearer ${supabaseAnonKey.trim()}",
+          if (supabaseAnonKey.trim().startsWith("eyJ")) "Authorization": "Bearer ${supabaseAnonKey.trim()}",
           "Content-Type": "application/pdf",
           "x-upsert": "true",
         },
