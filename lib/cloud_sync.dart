@@ -238,7 +238,7 @@ class CloudSyncService {
         s.contains('clientexception');
   }
 
-  static Future<List>> _readQueue() async {
+  static Future<List<dynamic>> _readQueue() async {
     try {
       final f = _getOfflineQueueFile();
       if (await f.exists()) {
@@ -252,10 +252,10 @@ class CloudSyncService {
       }
     } catch (_) {}
     pendingOfflineCount = 0;
-    return >[];
+    return [];
   }
 
-  static Future<void> _writeQueue(List> list) async {
+  static Future<void> _writeQueue(List<dynamic> list) async {
     pendingOfflineCount = list.length;
     try {
       final f = _getOfflineQueueFile();
