@@ -9,17 +9,21 @@ const String supabaseAnonKey = "YOUR_SUPABASE_ANON_KEY";
 
 class CloudSyncService {
   static String get cleanRootUrl {
-    return supabaseUrl.trim().replaceAll(RegExp(r'/rest/v1/?$', caseSensitive: false), '').replaceAll(RegExp(r'/+$'), '');
+    return supabaseUrl
+        .trim()
+        .replaceAll(RegExp(r'/rest/v1/?$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'/+$'), '');
   }
 
   static String get baseUrl => "$cleanRootUrl/rest/v1";
 
   static Map<String, String> get _headers => {
-    "apikey": supabaseAnonKey.trim(),
-    if (supabaseAnonKey.trim().startsWith("eyJ")) "Authorization": "Bearer ${supabaseAnonKey.trim()}",
-    "Content-Type": "application/json",
-    "Prefer": "resolution=merge-duplicates,return=representation",
-  };
+        "apikey": supabaseAnonKey.trim(),
+        if (supabaseAnonKey.trim().startsWith("eyJ"))
+          "Authorization": "Bearer ${supabaseAnonKey.trim()}",
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=representation",
+      };
 
   // ============================================================================
   // MULTI-TENANT SESSION & KILL-SWITCH MANAGEMENT
@@ -248,7 +252,7 @@ class CloudSyncService {
       }
     } catch (_) {}
     pendingOfflineCount = 0;
-    return [];
+    return >[];
   }
 
   static Future<void> _writeQueue(List> list) async {
@@ -284,7 +288,7 @@ class CloudSyncService {
     try {
       final q = await _readQueue();
       if (q.isEmpty) return 0;
-      final remaining = >[];
+      final List> remaining = [];
       bool networkStillDown = false;
       for (final op in q) {
         if (networkStillDown) {
@@ -621,7 +625,8 @@ class CloudSyncService {
         uploadUri,
         headers: {
           "apikey": supabaseAnonKey.trim(),
-          if (supabaseAnonKey.trim().startsWith("eyJ")) "Authorization": "Bearer ${supabaseAnonKey.trim()}",
+          if (supabaseAnonKey.trim().startsWith("eyJ"))
+            "Authorization": "Bearer ${supabaseAnonKey.trim()}",
           "Content-Type": "application/pdf",
           "x-upsert": "true",
         },
@@ -919,7 +924,7 @@ class CloudSyncService {
       final resp = await http.patch(url, headers: _headers, body: jsonEncode({
         "status": "Settled",
         "bal_paid_dt": balPaidDt,
-        "remarks": "Bal Paid ₹${balanceAmount.toInt()} on $balPaidDt (Ref: $utrNo)",
+        "remarks": "Bal Paid Rs.${balanceAmount.toInt()} on $balPaidDt (Ref: $utrNo)",
         "updated_at": DateTime.now().millisecondsSinceEpoch,
       }));
       if (resp.statusCode >= 200 && resp.statusCode < 300) return "SUCCESS";
@@ -1344,9 +1349,14 @@ class CloudSyncService {
         final rawList = rows.map((r) {
           final m = r as Map<String, dynamic>;
           final destRaw = (m['destinations'] is List) ? (m['destinations'] as List<dynamic>) : <dynamic>[];
-          final dList = destRaw.map((d) => DestinationRateModel.fromMap(Map<String, dynamic>.from(d as Map))).where((d) => d.city.trim().isNotEmpty).toList();
+          final dList = destRaw
+              .map((d) => DestinationRateModel.fromMap(Map<String, dynamic>.from(d as Map)))
+              .where((d) => d.city.trim().isNotEmpty)
+              .toList();
           final slabRaw = (m['detention_slabs'] is List) ? (m['detention_slabs'] as List<dynamic>) : <dynamic>[];
-          final sList = slabRaw.map((s) => DetentionSlabModel.fromMap(Map<String, dynamic>.from(s as Map))).toList();
+          final sList = slabRaw
+              .map((s) => DetentionSlabModel.fromMap(Map<String, dynamic>.from(s as Map)))
+              .toList();
           return ClientMasterModel(
             docId: _parseString(m['id']),
             transporterId: _parseString(m['transporter_id'], 'TRN-01'),
