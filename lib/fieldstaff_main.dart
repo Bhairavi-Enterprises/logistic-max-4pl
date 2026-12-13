@@ -2647,6 +2647,3 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
     );
   }
 }
-```[cite: 24]
-
-Say **"Next"** when you're ready for the final file, `accounts_main.dart`.
