@@ -63,15 +63,14 @@ jobs:
               else:
                   raise FileNotFoundError(f'Missing required Dart file: {dst} (or {src_alt})')
           
-          # Auto-repair any browser-stripped Dart generic angle brackets using hex escapes
+          # Auto-repair any browser-stripped Dart generic angle brackets
           import re
-          lt, gt = chr(60), chr(62)
           for fname in dart_files:
               p = os.path.join('lib', fname)
               with open(p, 'r', encoding='utf-8') as f:
                   txt = f.read()
-              txt = re.sub(r'final\s+remaining\s*=\s*>?\[\];', f'final List{lt}Map{lt}String, dynamic{gt}{gt} remaining = [];', txt)
-              txt = re.sub(r'return\s+>?\[\];', f'return {lt}Map{lt}String, dynamic{gt}{gt}[];', txt)
+              txt = re.sub(r'final\s+[^;\n]*remaining\s*=\s*[^;\n]*\[\];', 'var remaining = [];', txt)
+              txt = re.sub(r'return\s+>+\[\];', 'return [];', txt)
               with open(p, 'w', encoding='utf-8') as f:
                   f.write(txt)
           
