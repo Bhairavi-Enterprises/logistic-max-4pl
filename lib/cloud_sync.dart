@@ -288,7 +288,7 @@ class CloudSyncService {
     try {
       final q = await _readQueue();
       if (q.isEmpty) return 0;
-      final List> remaining = [];
+      var remaining = [];
       bool networkStillDown = false;
       for (final op in q) {
         if (networkStillDown) {
