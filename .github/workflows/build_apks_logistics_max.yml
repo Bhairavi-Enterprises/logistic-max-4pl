@@ -40,6 +40,15 @@ jobs:
           os.makedirs('lib', exist_ok=True)
           os.makedirs('output_apks', exist_ok=True)
 
+          # Auto-repair any browser-stripped Dart generic angle brackets in lib/*.dart
+          for fname in dart_files:
+              p = os.path.join('lib', fname)
+              with open(p, 'r', encoding='utf-8') as f:
+                  txt = f.read()
+              txt = txt.replace('final remaining = >[];', 'final List> remaining = [];')
+              txt = txt.replace('return >[];', 'return >[];')
+              with open(p, 'w', encoding='utf-8') as f:
+                  f.write(txt)
           # Support placing the 8 .dart files either in root lib/ or in flutter_android_source/lib/
           dart_files = [
               'models.dart',
