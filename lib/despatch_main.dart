@@ -1348,6 +1348,3 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
     );
   }
 }
-```[cite: 25, 30]
-
-Say **"Next"** when you're ready for `fieldstaff_main.dart` by itself.
