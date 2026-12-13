@@ -1586,6 +1586,3 @@ class CloudSyncService {
     return all.firstWhere((o) => o.isPrimary, orElse: () => all.first);
   }
 }
-```[cite: 26, 31]
-
-Say **"Next"** when you're ready for `despatch_main.dart` by itself.
