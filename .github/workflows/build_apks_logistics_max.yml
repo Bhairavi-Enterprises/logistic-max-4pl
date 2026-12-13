@@ -102,29 +102,34 @@ jobs:
                   check=True
               )
 
-          # Ensure pubspec.yaml includes http, intl, pdf, printing, file_picker & SDK-34 lifecycle override
+          # Add required packages directly under dependencies: and override lifecycle plugin for SDK 34
           if os.path.exists('pubspec.yaml'):
               with open('pubspec.yaml', 'r', encoding='utf-8') as f:
-                  pub = f.read()
-              required_pkgs = [
-                  ('http:', '^1.2.1'),
-                  ('intl:', '^0.19.0'),
-                  ('pdf:', '^3.11.1'),
-                  ('printing:', '^5.13.2'),
-                  ('file_picker:', '8.0.0+1'),
+                  lines = f.readlines()
+              pkg_lines = [
+                  '  http: ^1.2.1\n',
+                  '  intl: ^0.19.0\n',
+                  '  pdf: ^3.11.1\n',
+                  '  printing: ^5.13.2\n',
+                  '  file_picker: 8.0.0+1\n',
               ]
-              for pkg, ver in required_pkgs:
-                  if pkg not in pub:
-                      pub = pub.replace(
-                          "dependencies:\\n  flutter:\\n    sdk: flutter",
-                          "dependencies:\\n  flutter:\\n    sdk: flutter\\n  " + pkg + " " + ver
-                      )
+              out_lines = []
+              added_pkgs = False
+              for line in lines:
+                  out_lines.append(line)
+                  if not added_pkgs and line.strip() == 'dependencies:':
+                      for pl in pkg_lines:
+                          pkg_name = pl.split(':')[0].strip()
+                          if not any(existing.strip().startswith(pkg_name + ':') for existing in lines):
+                              out_lines.append(pl)
+                      added_pkgs = True
+              pub = ''.join(out_lines)
               if 'dependency_overrides:' not in pub:
                   pub += '\ndependency_overrides:\n  flutter_plugin_android_lifecycle: 2.0.17\n'
               with open('pubspec.yaml', 'w', encoding='utf-8') as f:
                   f.write(pub)
-              print('Updated pubspec.yaml with SDK-34 compatible dependencies')
-
+              print('Updated pubspec.yaml dependencies & overrides cleanly')
+          
           # Ensure Kotlin 1.9.24 compatibility across Gradle files
           for root, dirs, files in os.walk('android'):
               for f in files:
