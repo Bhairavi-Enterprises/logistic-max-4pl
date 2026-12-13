@@ -102,7 +102,7 @@ jobs:
                   check=True
               )
 
-          # Ensure pubspec.yaml includes http, intl, pdf, printing, and file_picker (for mobile POD upload)
+          # Ensure pubspec.yaml includes http, intl, pdf, printing, file_picker & SDK-34 lifecycle override
           if os.path.exists('pubspec.yaml'):
               with open('pubspec.yaml', 'r', encoding='utf-8') as f:
                   pub = f.read()
@@ -116,12 +116,14 @@ jobs:
               for pkg, ver in required_pkgs:
                   if pkg not in pub:
                       pub = pub.replace(
-                          'dependencies:\n  flutter:\n    sdk: flutter',
-                          f'dependencies:\n  flutter:\n    sdk: flutter\n  {pkg} {ver}'
+                          "dependencies:\\n  flutter:\\n    sdk: flutter",
+                          "dependencies:\\n  flutter:\\n    sdk: flutter\\n  " + pkg + " " + ver
                       )
+              if 'dependency_overrides:' not in pub:
+                  pub += '\ndependency_overrides:\n  flutter_plugin_android_lifecycle: 2.0.17\n'
               with open('pubspec.yaml', 'w', encoding='utf-8') as f:
                   f.write(pub)
-              print('Updated pubspec.yaml with http, intl, pdf, printing, file_picker')
+              print('Updated pubspec.yaml with SDK-34 compatible dependencies')
 
           # Ensure Kotlin 1.9.24 compatibility across Gradle files
           for root, dirs, files in os.walk('android'):
