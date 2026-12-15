@@ -1186,7 +1186,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
     );
   }
 
-  Future<void> _openPodViewer(LRModel lr) async {
+Future<void> _openPodViewer(LRModel lr) async {
     if (lr.podPdfUrl.trim().isEmpty) {
       showAppCaution(context, "POD Not Uploaded", "Signed POD PDF has not been uploaded for ${lr.lrNo} yet.", isError: false);
       return;
@@ -1213,7 +1213,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
                   ],
                 ),
                 Expanded(
-                  child: FutureBuilder<List<Uint8List>>(
+                  child: FutureBuilder(
                     future: _rasterizePodPages(lr.podPdfUrl),
                     builder: (context, snap) {
                       if (snap.connectionState == ConnectionState.waiting) {
@@ -1228,7 +1228,8 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
                           ),
                         );
                       }
-                      if (snap.hasError || !snap.hasData || snap.data!.isEmpty) {
+                      final rawData = snap.data;
+                      if (snap.hasError || rawData == null || rawData.isEmpty) {
                         return Center(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -1236,11 +1237,11 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
                           ),
                         );
                       }
-                      final pages = snap.data!;
                       return ListView.builder(
                         padding: const EdgeInsets.all(12),
-                        itemCount: pages.length,
+                        itemCount: rawData.length,
                         itemBuilder: (context, idx) {
+                          final pageImg = rawData[idx];
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),
                             elevation: 2,
@@ -1251,11 +1252,11 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   color: Colors.blueGrey.shade50,
                                   child: Text(
-                                    "Page ${idx + 1} of ${pages.length}",
+                                    "Page ${idx + 1} of ${rawData.length}",
                                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.indigo),
                                   ),
                                 ),
-                                Image.memory(pages[idx], fit: BoxFit.contain),
+                                Image.memory(pageImg, fit: BoxFit.contain),
                               ],
                             ),
                           );
@@ -1272,18 +1273,18 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
     );
   }
 
-  Future<List<Uint8List>> _rasterizePodPages(String urlStr) async {
+  Future<List> _rasterizePodPages(String urlStr) async {
     final resp = await http.get(Uri.parse(urlStr)).timeout(const Duration(seconds: 25));
     if (resp.statusCode != 200 || resp.bodyBytes.isEmpty) {
       throw Exception("HTTP ${resp.statusCode}");
     }
-    final rendered = <Uint8List>[];
+    final rendered = [];
     await for (final rasterPage in Printing.raster(resp.bodyBytes, dpi: 120)) {
       rendered.add(await rasterPage.toPng());
     }
     return rendered;
-  }
-
+  }  
+  
   Widget _buildGateLRsList() {
     final curClient = _activeClient;
     final visibleLRs = _lrs.where((lr) {
