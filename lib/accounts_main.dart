@@ -854,7 +854,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                   children: [
                     Text("Beneficiary: ${memo.advancePayeeName}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.indigo)),
                     Text("Role: ${memo.advancePayeeRole} • Memo Advance: ₹${memo.advanceAmount.toInt()}", style: const TextStyle(fontSize: 12)),
-                    Text("Total Agreed Hire Price: ₹${memo.hireCharge.toInt()}", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.brown.shade900)),
+                    Text("Total Agreed Hire Price: ₹${memo.hireCharge.toInt()}", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.brown.shade900)),
                   ],
                 ),
               ),
@@ -1141,7 +1141,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text("Payee: ${s.balanceBeneficiary.isNotEmpty ? s.balanceBeneficiary : s.brokerName}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.indigo)),
-              Text("Net Disbursable: ₹${s.netPayableToBroker.toInt()}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade900)),
+              Text("Net Disbursable: ₹${s.netPayableToBroker.toInt()}", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade900)),
               const SizedBox(height: 10),
               TextField(controller: bankController, decoration: const InputDecoration(labelText: "Remitting Bank *", border: OutlineInputBorder(), isDense: true)),
               const SizedBox(height: 8),
