@@ -3208,6 +3208,3 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
     );
   }
 }
-```[cite: 16]
-
-Commit this updated `fieldstaff_main.dart` to `logistic-max-4pl/lib/` and run your GitHub Actions build—then let me know how the field staff card privacy and POD sizing behave on your trial.
