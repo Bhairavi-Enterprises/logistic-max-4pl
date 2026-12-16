@@ -150,11 +150,16 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
         CloudSyncService.fetchActiveTenants(),
         CloudSyncService.fetchOwnerProfile(),
       ]);
-      final cloudList = results[0];
-      final cloudLrs = results[1];
-      final cloudClients = results[2];
-      final cloudTenants = results[3];
-      final ownerProf = results[4];
+      final List rawList0 = results[0] as List;
+      final List rawList1 = results[1] as List;
+      final List rawList2 = results[2] as List;
+      final List rawList3 = results[3] as List;
+      final List<IndentModel> cloudList = rawList0.map((e) => e as IndentModel).toList();
+      final List<LRModel> cloudLrs = rawList1.map((e) => e as LRModel).toList();
+      final List<ClientMasterModel> cloudClients = rawList2.map((e) => e as ClientMasterModel).toList();
+      final List<TransporterTenantModel> cloudTenants = rawList3.map((e) => e as TransporterTenantModel).toList();
+      final ownerProf = results[4] as TransporterOwnerProfileModel;
+
 
       setState(() {
         if (ownerProf.setupPin.trim().isNotEmpty) {
