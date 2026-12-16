@@ -624,12 +624,14 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   const Text("Carrier Indents Desk", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.blueGrey)),
                   ElevatedButton.icon(
                     onPressed: _openFieldStaffPlaceIndentDialog,
+                    style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.amber.shade700,
                     foregroundColor: Colors.black,
                     visualDensity: VisualDensity.compact,
+                    ),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text("Place New Indent", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                  ),
+                ),
                 ],
               ),
             ),
