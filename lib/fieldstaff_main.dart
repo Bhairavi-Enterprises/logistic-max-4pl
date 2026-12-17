@@ -2887,7 +2887,7 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
     );
   }
 
-  void _openCreateFreightMemoDialog() {
+void _openCreateFreightMemoDialog() {
     final memoLRNos = _memos.map((m) => m.lrNo.trim().toLowerCase()).toSet();
     final pendingLRs = _lrs.where((l) => !memoLRNos.contains(l.lrNo.trim().toLowerCase())).toList();
 
