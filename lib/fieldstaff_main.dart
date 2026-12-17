@@ -2897,14 +2897,39 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
     }
 
     LRModel selectedLR = pendingLRs.first;
-    final matchingIndent = _indents.firstWhere(
-      (i) => i.indentNo.trim().toLowerCase() == selectedLR.indentNo.trim().toLowerCase(),
-      orElse: () => IndentModel(indentNo: selectedLR.indentNo, hireCharge: 17000),
+
+    IndentModel? findIndentForLR(LRModel lr) {
+      final targetNo = lr.indentNo.trim().toLowerCase();
+      if (targetNo.isEmpty) return null;
+      for (final i in _indents) {
+        if (i.indentNo.trim().toLowerCase() == targetNo) return i;
+      }
+      return null;
+    }
+
+    double resolveHireForLR(LRModel lr) {
+      final indMatch = findIndentForLR(lr);
+      if (indMatch != null && indMatch.hireCharge > 0) {
+        return indMatch.hireCharge;
+      }
+      return 0.0;
+    }
+
+    String resolveBrokerForLR(LRModel lr) {
+      if (lr.brokerName.trim().isNotEmpty) return lr.brokerName.trim();
+      final indMatch = findIndentForLR(lr);
+      if (indMatch != null && indMatch.brokerName.trim().isNotEmpty) {
+        return indMatch.brokerName.trim();
+      }
+      return "Fleet Vendor";
+    }
+
+    double initialHire = resolveHireForLR(selectedLR);
+    final hireController = TextEditingController(text: initialHire > 0 ? initialHire.toInt().toString() : "");
+    final advanceController = TextEditingController(
+      text: initialHire > 0 ? (initialHire * 0.9).roundToDouble().toInt().toString() : "",
     );
-    double initialHire = matchingIndent.hireCharge > 0 ? matchingIndent.hireCharge : 17000.0;
-    final hireController = TextEditingController(text: initialHire.toInt().toString());
-    final advanceController = TextEditingController(text: (initialHire * 0.9).roundToDouble().toInt().toString());
-    String brokerName = selectedLR.brokerName.isNotEmpty ? selectedLR.brokerName : "Fleet Vendor";
+    String brokerName = resolveBrokerForLR(selectedLR);
     final payeeNameCtrl = TextEditingController(text: brokerName);
     final acctCtrl = TextEditingController();
     final ifscCtrl = TextEditingController();
