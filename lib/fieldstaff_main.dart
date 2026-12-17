@@ -3101,13 +3101,17 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                           ))
                       .toList(),
                   onChanged: (v) {
-                    if (v != null) {
-                      setModalState(() {
-                        selectedLR = v;
-                        syncForSelectedLR(v);
-                      });
-                    }
+                    if (v == null) return;
+                    setModalState(() {
+                      selectedLR = v;
+                      final h = resolveHireForLR(v);
+                      hireController.text = h > 0 ? h.toInt().toString() : "";
+                      advanceController.text = h > 0 ? (h * 0.9).roundToDouble().toInt().toString() : "";
+                      brokerName = resolveBrokerForLR(v);
+                      payeeNameCtrl.text = brokerName;
+                    });
                   },
+
                 ),
                 const SizedBox(height: 8),
                 InkWell(
