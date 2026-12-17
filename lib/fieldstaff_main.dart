@@ -3366,7 +3366,7 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   return;
                 }
                 final det = double.tryParse(detAmtCtrl.text) ?? sheet.detentionCharges;
-                final varai = double.tryParse(varaiCtrl.text)[cite: 6] ?? sheet.unloadingVaraiCharges;
+                final varai = double.tryParse(varaiCtrl.text) ?? sheet.unloadingVaraiCharges;
                 final bal = double.tryParse(balCtrl.text) ?? sheet.pendingBalanceAmount;
                 final net = (bal + varai + det) - (sheet.shortageBreakageCharges + sheet.mamulCommission);
                 setState(() {
