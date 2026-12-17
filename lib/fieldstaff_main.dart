@@ -2896,8 +2896,6 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
       return;
     }
 
-    LRModel selectedLR = pendingLRs.first;
-
     IndentModel? findIndentForLR(LRModel lr) {
       final targetNo = lr.indentNo.trim().toLowerCase();
       if (targetNo.isEmpty) return null;
@@ -2924,6 +2922,7 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
       return "Fleet Vendor";
     }
 
+    LRModel selectedLR = pendingLRs.first;
     double initialHire = resolveHireForLR(selectedLR);
     final hireController = TextEditingController(text: initialHire > 0 ? initialHire.toInt().toString() : "");
     final advanceController = TextEditingController(
@@ -2947,19 +2946,48 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   value: selectedLR,
                   isDense: true,
                   decoration: const InputDecoration(labelText: "Select Dispatched LR *", border: OutlineInputBorder()),
-                  items: pendingLRs.map((l) => DropdownMenuItem(value: l, child: Text("${l.lrNo} (${l.lorryNo})", style: const TextStyle(fontSize: 12)))).toList(),
-                  onChanged: (v) => setModalState(() => selectedLR = v!),
+                  items: pendingLRs
+                      .map((l) => DropdownMenuItem(value: l, child: Text("${l.lrNo} (${l.lorryNo})", style: const TextStyle(fontSize: 12))))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setModalState(() {
+                      selectedLR = v;
+                      final h = resolveHireForLR(v);
+                      hireController.text = h > 0 ? h.toInt().toString() : "";
+                      advanceController.text = h > 0 ? (h * 0.9).roundToDouble().toInt().toString() : "";
+                      brokerName = resolveBrokerForLR(v);
+                      payeeNameCtrl.text = brokerName;
+                    });
+                  },
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: hireController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Agreed Hire (₹) *", border: OutlineInputBorder(), isDense: true)),
+                TextField(
+                  controller: hireController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: "Agreed Hire (₹) *", border: OutlineInputBorder(), isDense: true),
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: advanceController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Advance Req. (₹) *", border: OutlineInputBorder(), isDense: true)),
+                TextField(
+                  controller: advanceController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: "Advance Req. (₹) *", border: OutlineInputBorder(), isDense: true),
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: payeeNameCtrl, decoration: const InputDecoration(labelText: "Beneficiary Name *", border: OutlineInputBorder(), isDense: true)),
+                TextField(
+                  controller: payeeNameCtrl,
+                  decoration: const InputDecoration(labelText: "Beneficiary Name *", border: OutlineInputBorder(), isDense: true),
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: acctCtrl, decoration: const InputDecoration(labelText: "Bank Account No.", border: OutlineInputBorder(), isDense: true)),
+                TextField(
+                  controller: acctCtrl,
+                  decoration: const InputDecoration(labelText: "Bank Account No.", border: OutlineInputBorder(), isDense: true),
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: ifscCtrl, decoration: const InputDecoration(labelText: "IFSC Code", border: OutlineInputBorder(), isDense: true)),
+                TextField(
+                  controller: ifscCtrl,
+                  decoration: const InputDecoration(labelText: "IFSC Code", border: OutlineInputBorder(), isDense: true),
+                ),
               ],
             ),
           ),
