@@ -189,8 +189,8 @@ jobs:
         run: |
           for file in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$file" ]; then
-              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "com.logisticmax.despatch"/g' "$file" || true
-              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.despatch\"/g" "$file" || true
+              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "Logistic_Max Gate"/g' "$file" || true
+              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"Logistic_Max Gate\"/g" "$file" || true
             fi
           done
           flutter build apk --release -t lib/despatch_main.dart
@@ -200,8 +200,8 @@ jobs:
         run: |
           for file in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$file" ]; then
-              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "com.logisticmax.fieldstaff"/g' "$file" || true
-              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.fieldstaff\"/g" "$file" || true
+              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "Logistic_Max Field"/g' "$file" || true
+              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"Logistic_Max Field\"/g" "$file" || true
             fi
           done
           flutter build apk --release -t lib/fieldstaff_main.dart
@@ -211,8 +211,8 @@ jobs:
         run: |
           for file in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$file" ]; then
-              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "com.logisticmax.accounts"/g' "$file" || true
-              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.accounts\"/g" "$file" || true
+              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "Logistic_Max Accounts"/g' "$file" || true
+              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"Logistic_Max Accounts\"/g" "$file" || true
             fi
           done
           flutter build apk --release -t lib/accounts_main.dart
@@ -222,8 +222,8 @@ jobs:
         run: |
           for file in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$file" ]; then
-              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "com.logisticmax.unified"/g' "$file" || true
-              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.unified\"/g" "$file" || true
+              sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "Logistic_Max Unified"/g' "$file" || true
+              sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"Logistic_Max Unified\"/g" "$file" || true
             fi
           done
           flutter build apk --release -t lib/main.dart
