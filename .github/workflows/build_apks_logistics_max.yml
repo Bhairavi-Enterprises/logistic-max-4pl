@@ -112,6 +112,7 @@ jobs:
                   '  pdf: ^3.11.1\n',
                   '  printing: ^5.13.2\n',
                   '  file_picker: 8.0.0+1\n',
+                  '  image: ^4.2.0\n',
               ]
               out_lines = []
               added_pkgs = False
