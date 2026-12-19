@@ -35,7 +35,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         shell: python
         run: |
-          import os, shutil
+          import os, re, shutil
 
           os.makedirs('lib', exist_ok=True)
           os.makedirs('output_apks', exist_ok=True)
@@ -62,20 +62,20 @@ jobs:
                   print(f'Verified {dst} ({os.path.getsize(dst)} bytes)')
               else:
                   raise FileNotFoundError(f'Missing required Dart file: {dst} (or {src_alt})')
-          
-          # Auto-repair any browser-stripped Dart generic angle brackets
-          import re
+
+          # Auto-repair any browser-stripped Dart generic angle brackets and stray citation tags
           for fname in dart_files:
               p = os.path.join('lib', fname)
               with open(p, 'r', encoding='utf-8') as f:
                   txt = f.read()
+              txt = re.sub(r'\[cite:[^\]]*\]', '', txt)
               txt = re.sub(r'static\s+Future<List[^>\n]*>\s+_readQueue\(\)\s+async\s*\{', 'static Future<List<dynamic>> _readQueue() async {', txt)
               txt = re.sub(r'static\s+Future<void>\s+_writeQueue\([^)\n]*\)\s+async\s*\{', 'static Future<void> _writeQueue(List<dynamic> list) async {', txt)
               txt = re.sub(r'final\s+[^;\n]*remaining\s*=\s*[^;\n]*\[\];', 'var remaining = [];', txt)
               txt = re.sub(r'return\s+>+\[\];', 'return [];', txt)
               with open(p, 'w', encoding='utf-8') as f:
                   f.write(txt)
-          
+
           # Inject SUPABASE_URL and SUPABASE_ANON_KEY from GitHub Repository Secrets
           sb_url = os.environ.get('SUPABASE_URL', '').strip()
           sb_key = os.environ.get('SUPABASE_ANON_KEY', '').strip()
@@ -130,7 +130,7 @@ jobs:
               with open('pubspec.yaml', 'w', encoding='utf-8') as f:
                   f.write(pub)
               print('Updated pubspec.yaml dependencies & overrides cleanly')
-          
+
           # Ensure Kotlin 1.9.24 compatibility across Gradle files
           for root, dirs, files in os.walk('android'):
               for f in files:
@@ -149,7 +149,7 @@ jobs:
                       except Exception as e:
                           print(f"Note on {p}: {e}")
 
-          # Inject Android INTERNET & Storage permissions and set app label to 'Logistic_Max'
+          # Inject Android INTERNET & Network permissions and set default app label
           for root, dirs, files in os.walk('android'):
               for f in files:
                   if f == 'AndroidManifest.xml':
@@ -193,6 +193,14 @@ jobs:
               sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.despatch\"/g" "$file" || true
             fi
           done
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i -E 's/android:label="[^"]*"/android:label="Logistic_Max Gate"/g' android/app/src/main/AndroidManifest.xml
+          fi
+          for sfile in android/app/src/main/res/values*/strings.xml; do
+            if [ -f "$sfile" ]; then
+              sed -i -E 's|<string name="app_name">[^<]*</string>|<string name="app_name">Logistic_Max Gate</string>|g' "$sfile"
+            fi
+          done
           flutter build apk --release -t lib/despatch_main.dart
           cp build/app/outputs/flutter-apk/app-release.apk output_apks/Logistic_Max_Client_Despatch_Gate.apk
 
@@ -202,6 +210,14 @@ jobs:
             if [ -f "$file" ]; then
               sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "com.logisticmax.fieldstaff"/g' "$file" || true
               sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.fieldstaff\"/g" "$file" || true
+            fi
+          done
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i -E 's/android:label="[^"]*"/android:label="Logistic_Max Field"/g' android/app/src/main/AndroidManifest.xml
+          fi
+          for sfile in android/app/src/main/res/values*/strings.xml; do
+            if [ -f "$sfile" ]; then
+              sed -i -E 's|<string name="app_name">[^<]*</string>|<string name="app_name">Logistic_Max Field</string>|g' "$sfile"
             fi
           done
           flutter build apk --release -t lib/fieldstaff_main.dart
@@ -215,6 +231,14 @@ jobs:
               sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.accounts\"/g" "$file" || true
             fi
           done
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i -E 's/android:label="[^"]*"/android:label="Logistic_Max Accounts"/g' android/app/src/main/AndroidManifest.xml
+          fi
+          for sfile in android/app/src/main/res/values*/strings.xml; do
+            if [ -f "$sfile" ]; then
+              sed -i -E 's|<string name="app_name">[^<]*</string>|<string name="app_name">Logistic_Max Accounts</string>|g' "$sfile"
+            fi
+          done
           flutter build apk --release -t lib/accounts_main.dart
           cp build/app/outputs/flutter-apk/app-release.apk output_apks/Logistic_Max_Accounts_Owner.apk
 
@@ -224,6 +248,14 @@ jobs:
             if [ -f "$file" ]; then
               sed -i -E 's/applicationId[[:space:]]*=*[[:space:]]*"[^"]+"/applicationId = "com.logisticmax.unified"/g' "$file" || true
               sed -i -E "s/applicationId[[:space:]]*=*[[:space:]]*'[^']+'/applicationId = \"com.logisticmax.unified\"/g" "$file" || true
+            fi
+          done
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i -E 's/android:label="[^"]*"/android:label="Logistic_Max Unified"/g' android/app/src/main/AndroidManifest.xml
+          fi
+          for sfile in android/app/src/main/res/values*/strings.xml; do
+            if [ -f "$sfile" ]; then
+              sed -i -E 's|<string name="app_name">[^<]*</string>|<string name="app_name">Logistic_Max Unified</string>|g' "$sfile"
             fi
           done
           flutter build apk --release -t lib/main.dart
@@ -245,10 +277,10 @@ jobs:
           name: "Logistic_Max Multi-Tenant 4PL Production APKs"
           body: |
             Direct download links for all 4 **Logistic_Max** Multi-Tenant 4PL Android APKs:
-            1. **Logistic_Max_Client_Despatch_Gate.apk** — Factory Despatch Gate (Multi-Carrier Indent Dispatch, Alternate Truck Approval, Gate-In Lock & A4 LR View)
-            2. **Logistic_Max_FieldStaff_Ops.apk** — Carrier Field Staff (Tenant PIN Login, Truck Assignment, Sequential Factory LRs & Compressed POD PDF Upload)
-            3. **Logistic_Max_Accounts_Owner.apk** — Carrier Accounts & Owner (Tenant PIN Login, Remittances, 11-Col Tax Billing, POD Verification & CA Tax Reports)
-            4. **Logistic_Max_Unified_4PL.apk** — All-in-One Multi-Role Testing APK
+            1. **Logistic_Max_Client_Despatch_Gate.apk** — Factory Despatch Gate (`Logistic_Max Gate`)
+            2. **Logistic_Max_FieldStaff_Ops.apk** — Carrier Field Staff (`Logistic_Max Field`)
+            3. **Logistic_Max_Accounts_Owner.apk** — Carrier Accounts & Owner (`Logistic_Max Accounts`)
+            4. **Logistic_Max_Unified_4PL.apk** — Unified 4PL Testing Suite (`Logistic_Max Unified`)
           files: output_apks/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
