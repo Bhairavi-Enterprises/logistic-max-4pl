@@ -1927,36 +1927,6 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
       ),
     );
   }
-Future<void> _savePodToLocalDisk(LRModel lr) async {
-    if (lr.podPdfUrl.trim().isEmpty) {
-      showAppCaution(context, "POD Not Uploaded", "Signed POD PDF has not been uploaded for ${lr.lrNo} yet.", isError: false);
-      return;
-    }
-    try {
-      final resp = await http.get(Uri.parse(lr.podPdfUrl)).timeout(const Duration(seconds: 25));
-      if (resp.statusCode != 200 || resp.bodyBytes.isEmpty) {
-        if (!mounted) return;
-        showAppCaution(context, "Download Failed", "Could not fetch POD PDF (HTTP ${resp.statusCode}).");
-        return;
-      }
-      final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: "Save POD PDF",
-        fileName: "${lr.lrNo}_POD.pdf",
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-        bytes: resp.bodyBytes,
-      );
-      if (!mounted) return;
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("POD saved to: $savedPath"), backgroundColor: Colors.green.shade800),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      showAppCaution(context, "Save Error", "Unable to save POD locally: $e");
-    }
-  }
   void _showMonochromeLRDialog(LRModel lr) {
     Navigator.push(
       context,
