@@ -56,6 +56,7 @@ class CloudSyncService {
     _cachedSheets.clear();
     _cachedBrokers.clear();
     _cachedClients.clear();
+    clientTransportersByClientName.clear();
     _cachedInvoices.clear();
     _cachedOwners.clear();
     try {
@@ -153,6 +154,7 @@ class CloudSyncService {
   static final List<BalanceSheetModel> _cachedSheets = [];
   static final List<BrokerMasterModel> _cachedBrokers = [];
   static final List<ClientMasterModel> _cachedClients = [];
+  static final Map<String, List<Map<String, dynamic>>> clientTransportersByClientName = {};
   static final List<ClientFreightInvoiceModel> _cachedInvoices = [];
   static final List<TransporterOwnerProfileModel> _cachedOwners = [];
   static String? _boundClientName;
@@ -1322,6 +1324,7 @@ class CloudSyncService {
           _cachedClients.clear();
           return [];
         }
+        final Map<String, List<Map<String, dynamic>>> trnByClientKey = {};
         final rawList = rows.map((r) {
           final m = r as Map<String, dynamic>;
           final destRaw = (m['destinations'] is List) ? (m['destinations'] as List<dynamic>) : <dynamic>[];
@@ -1333,10 +1336,19 @@ class CloudSyncService {
           final sList = slabRaw
               .map((s) => DetentionSlabModel.fromMap(Map<String, dynamic>.from(s as Map)))
               .toList();
+          final trnRaw = (m['transporters'] is List) ? (m['transporters'] as List<dynamic>) : <dynamic>[];
+          final trnList = trnRaw
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
+              .toList();
+          final cName = _parseString(m['name']).trim();
+          if (cName.isNotEmpty && trnList.isNotEmpty) {
+            trnByClientKey[cName.toLowerCase()] = trnList;
+          }
           return ClientMasterModel(
             docId: _parseString(m['id']),
             transporterId: _parseString(m['transporter_id'], 'TRN-01'),
-            name: _parseString(m['name']).trim(),
+            name: cName,
             acronym: _parseString(m['acronym']).trim(),
             portalCode: _parseString(m['portal_code']).trim(),
             address: _parseString(m['address']).trim(),
@@ -1373,12 +1385,27 @@ class CloudSyncService {
           }
         }
         final resList = dedup.values.toList();
+        clientTransportersByClientName.clear();
+        clientTransportersByClientName.addAll(trnByClientKey);
         _cachedClients.clear();
         _cachedClients.addAll(resList);
         return resList;
       }
     } catch (_) {}
     return List<ClientMasterModel>.from(_cachedClients);
+  }
+
+
+  static List<Map<String, dynamic>> getClientTransporters(String clientName) {
+    final key = clientName.trim().toLowerCase();
+    if (clientTransportersByClientName.containsKey(key)) {
+      return List<Map<String, dynamic>>.from(clientTransportersByClientName[key]!);
+    }
+    final baseKey = key.replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '').trim();
+    if (clientTransportersByClientName.containsKey(baseKey)) {
+      return List<Map<String, dynamic>>.from(clientTransportersByClientName[baseKey]!);
+    }
+    return const [];
   }
 
   static Future<bool> deleteClientFromCloud(String clientName) async {

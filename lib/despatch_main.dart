@@ -106,24 +106,94 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
     }
   }
 
+  List<TransporterTenantModel> _getTransportersForActiveClient() {
+    final activeClient = _activeClient;
+    final clientTrns = activeClient != null
+        ? CloudSyncService.getClientTransporters(activeClient.name)
+        : const <Map<String, dynamic>>[];
+
+    if (clientTrns.isEmpty) {
+      return List<TransporterTenantModel>.from(_tenants);
+    }
+
+    final byId = {
+      for (final t in _tenants) t.transporterId.trim().toUpperCase(): t,
+    };
+
+    final result = <TransporterTenantModel>[];
+    for (final raw in clientTrns) {
+      final isActive = raw['active'] != false;
+      if (!isActive) continue;
+      final tid = (raw['id'] ?? raw['transporter_id'] ?? '').toString().trim().toUpperCase();
+      if (tid.isEmpty) continue;
+
+      final existing = byId[tid];
+      final jsonName = (raw['name'] ?? '').toString().trim();
+      if (existing != null) {
+        result.add(existing);
+      } else {
+        result.add(
+          TransporterTenantModel(
+            transporterId: tid,
+            companyName: jsonName.isNotEmpty ? jsonName : tid,
+            accessPin: '',
+            isActive: true,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
   String _carrierName(String tid) {
-    final match = _tenants.where((t) => t.transporterId == tid);
+    final target = tid.trim().toUpperCase();
+    final match = _tenants.where((t) => t.transporterId.trim().toUpperCase() == target);
     if (match.isNotEmpty) return match.first.companyName;
+
+    final activeClient = _activeClient;
+    if (activeClient != null) {
+      final clientTrns = CloudSyncService.getClientTransporters(activeClient.name);
+      for (final raw in clientTrns) {
+        final rawId = (raw['id'] ?? raw['transporter_id'] ?? '').toString().trim().toUpperCase();
+        if (rawId == target) {
+          final name = (raw['name'] ?? '').toString().trim();
+          if (name.isNotEmpty) return name;
+        }
+      }
+    }
     return tid;
   }
 
   List<String> _getApprovedDestinationsForCarrier(String? carrierId) {
     if (carrierId == null || carrierId.trim().isEmpty) return [];
+    final targetCarrier = carrierId.trim().toUpperCase();
     final curClient = _activeClient;
     final Set<String> approvedCities = {};
 
-    for (var c in _clients) {
-      if (curClient != null && c.name.trim().toLowerCase() != curClient.name.trim().toLowerCase()) {
-        continue;
-      }
-      if (c.transporterId.trim().toUpperCase() == carrierId.trim().toUpperCase()) {
-        for (var d in c.destinations) {
+    // In the One-Client / Many-Transporters model, if the selected carrier is active
+    // in the client's transporters JSONB array, expose the client's approved routes.
+    if (curClient != null) {
+      final clientTrns = CloudSyncService.getClientTransporters(curClient.name);
+      final isAssignedInJsonb = clientTrns.any((raw) {
+        final rawId = (raw['id'] ?? raw['transporter_id'] ?? '').toString().trim().toUpperCase();
+        return rawId == targetCarrier && raw['active'] != false;
+      });
+      if (isAssignedInJsonb) {
+        for (var d in curClient.destinations) {
           if (d.city.trim().isNotEmpty) approvedCities.add(d.city.trim().toUpperCase());
+        }
+      }
+    }
+
+    if (approvedCities.isEmpty) {
+      for (var c in _clients) {
+        if (curClient != null && c.name.trim().toLowerCase() != curClient.name.trim().toLowerCase()) {
+          continue;
+        }
+        if (c.transporterId.trim().toUpperCase() == targetCarrier) {
+          for (var d in c.destinations) {
+            if (d.city.trim().isNotEmpty) approvedCities.add(d.city.trim().toUpperCase());
+          }
         }
       }
     }
@@ -1006,7 +1076,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    items: _tenants
+                    items: _getTransportersForActiveClient()
                         .map((t) => DropdownMenuItem(
                               value: t.transporterId,
                               child: Text("${t.companyName} (${t.transporterId})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
