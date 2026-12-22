@@ -1983,12 +1983,23 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                       child: ListTile(
                         title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text("Phone: ${b.phone} • A/C: ${b.accountNo} (${b.ifsc}) • PAN: ${b.pan}"),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          onPressed: () {
-                            CloudSyncService.deleteBrokerFromCloud(b.name);
-                            setState(() => _brokers.removeAt(index));
-                          },
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined, color: Colors.indigo),
+                              tooltip: "Edit Broker",
+                              onPressed: () => _openEditBrokerDialog(b, index),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              tooltip: "Delete Broker",
+                              onPressed: () {
+                                CloudSyncService.deleteBrokerFromCloud(b.name);
+                                setState(() => _brokers.removeAt(index));
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -1996,6 +2007,114 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                 ),
         ),
       ],
+    );
+  }
+
+
+  void _openEditBrokerDialog(BrokerMasterModel b, int index) {
+    final originalName = b.name;
+    final nameCtrl = TextEditingController(text: b.name);
+    final ownerCtrl = TextEditingController(text: b.ownerName);
+    final phoneCtrl = TextEditingController(text: b.phone);
+    final addrCtrl = TextEditingController(text: b.address);
+    final beneCtrl = TextEditingController(text: b.beneficiaryName.isNotEmpty ? b.beneficiaryName : b.name);
+    final bankCtrl = TextEditingController(text: b.bankName);
+    final acctCtrl = TextEditingController(text: b.accountNo);
+    final acctTypeCtrl = TextEditingController(text: b.accountType.isNotEmpty ? b.accountType : "Current");
+    final ifscCtrl = TextEditingController(text: b.ifsc);
+    final panCtrl = TextEditingController(text: b.pan);
+    String tdsVal = (b.tdsApplicable.toUpperCase() == "YES") ? "YES" : "NO";
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          title: const Text("Edit Broker Profile", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: "Broker Name *", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: ownerCtrl, decoration: const InputDecoration(labelText: "Proprietor / Contact Name", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: "Phone", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: addrCtrl, maxLines: 2, decoration: const InputDecoration(labelText: "Address", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: beneCtrl, decoration: const InputDecoration(labelText: "Beneficiary Name", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: bankCtrl, decoration: const InputDecoration(labelText: "Bank Name", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: acctCtrl, decoration: const InputDecoration(labelText: "Account No.", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: ifscCtrl, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: "IFSC Code", border: OutlineInputBorder(), isDense: true))),
+                    const SizedBox(width: 8),
+                    Expanded(child: TextField(controller: acctTypeCtrl, decoration: const InputDecoration(labelText: "Account Type", border: OutlineInputBorder(), isDense: true))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: panCtrl, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: "PAN", border: OutlineInputBorder(), isDense: true))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: tdsVal,
+                        decoration: const InputDecoration(labelText: "TDS", border: OutlineInputBorder(), isDense: true),
+                        items: const [
+                          DropdownMenuItem(value: "NO", child: Text("NO")),
+                          DropdownMenuItem(value: "YES", child: Text("YES")),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setDlgState(() => tdsVal = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo.shade900, foregroundColor: Colors.white),
+              onPressed: () {
+                final newName = nameCtrl.text.trim();
+                if (newName.isEmpty) return;
+                final updated = BrokerMasterModel(
+                  transporterId: b.transporterId.isNotEmpty ? b.transporterId : CloudSyncService.activeTransporterId,
+                  name: newName,
+                  ownerName: ownerCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                  address: addrCtrl.text.trim(),
+                  beneficiaryName: beneCtrl.text.trim().isNotEmpty ? beneCtrl.text.trim() : newName,
+                  bankName: bankCtrl.text.trim().isNotEmpty ? bankCtrl.text.trim() : "Bank",
+                  accountNo: acctCtrl.text.trim(),
+                  accountType: acctTypeCtrl.text.trim().isNotEmpty ? acctTypeCtrl.text.trim() : "Current",
+                  ifsc: ifscCtrl.text.trim().toUpperCase(),
+                  chequeStatus: b.chequeStatus,
+                  pan: panCtrl.text.trim().toUpperCase(),
+                  panCopyStatus: b.panCopyStatus,
+                  tdsApplicable: tdsVal,
+                  declarationDate: b.declarationDate,
+                );
+                setState(() {
+                  if (index >= 0 && index < _brokers.length) {
+                    _brokers[index] = updated;
+                  }
+                });
+                CloudSyncService.postBroker(updated, previousName: originalName);
+                Navigator.pop(ctx);
+              },
+              child: const Text("Save Changes"),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

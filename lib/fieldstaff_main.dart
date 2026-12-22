@@ -2487,47 +2487,13 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   ),
                   if (addingNewBroker) ...[
                     const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: Colors.indigo.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.indigo.shade200)),
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: newBrokerNameCtrl,
-                            decoration: const InputDecoration(labelText: "New Broker Name *", border: OutlineInputBorder(), isDense: true, fillColor: Colors.white, filled: true),
-                          ),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: newBrokerPhoneCtrl,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(labelText: "Phone (Optional)", border: OutlineInputBorder(), isDense: true, fillColor: Colors.white, filled: true),
-                          ),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: newBrokerAcctCtrl,
-                            decoration: const InputDecoration(labelText: "Bank Account No. (Optional)", border: OutlineInputBorder(), isDense: true, fillColor: Colors.white, filled: true),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: newBrokerIfscCtrl,
-                                  textCapitalization: TextCapitalization.characters,
-                                  decoration: const InputDecoration(labelText: "IFSC (Optional)", border: OutlineInputBorder(), isDense: true, fillColor: Colors.white, filled: true),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: TextField(
-                                  controller: newBrokerPanCtrl,
-                                  textCapitalization: TextCapitalization.characters,
-                                  decoration: const InputDecoration(labelText: "PAN (Optional)", border: OutlineInputBorder(), isDense: true, fillColor: Colors.white, filled: true),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                    TextField(
+                      controller: newBrokerNameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: "New Broker Name *",
+                        helperText: "Bank & KYC details can be added/edited in Accounts Broker Master",
+                        border: OutlineInputBorder(),
+                        isDense: true,
                       ),
                     ),
                   ],
@@ -2928,9 +2894,20 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
       text: initialHire > 0 ? (initialHire * 0.9).roundToDouble().toInt().toString() : "",
     );
     String brokerName = resolveBrokerForLR(selectedLR);
-    final payeeNameCtrl = TextEditingController(text: brokerName);
-    final acctCtrl = TextEditingController();
-    final ifscCtrl = TextEditingController();
+    BrokerMasterModel? matchedBroker;
+    for (final br in _brokers) {
+      if (br.name.trim().toLowerCase() == brokerName.trim().toLowerCase()) {
+        matchedBroker = br;
+        break;
+      }
+    }
+    final payeeNameCtrl = TextEditingController(
+      text: (matchedBroker != null && matchedBroker.beneficiaryName.trim().isNotEmpty)
+          ? matchedBroker.beneficiaryName.trim()
+          : brokerName,
+    );
+    final acctCtrl = TextEditingController(text: matchedBroker?.accountNo ?? '');
+    final ifscCtrl = TextEditingController(text: matchedBroker?.ifsc ?? '');
 
     showDialog(
       context: context,
@@ -2956,7 +2933,18 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                       hireController.text = h > 0 ? h.toInt().toString() : "";
                       advanceController.text = h > 0 ? (h * 0.9).roundToDouble().toInt().toString() : "";
                       brokerName = resolveBrokerForLR(v);
-                      payeeNameCtrl.text = brokerName;
+                      BrokerMasterModel? brMatch;
+                      for (final br in _brokers) {
+                        if (br.name.trim().toLowerCase() == brokerName.trim().toLowerCase()) {
+                          brMatch = br;
+                          break;
+                        }
+                      }
+                      payeeNameCtrl.text = (brMatch != null && brMatch.beneficiaryName.trim().isNotEmpty)
+                          ? brMatch.beneficiaryName.trim()
+                          : brokerName;
+                      acctCtrl.text = brMatch?.accountNo ?? '';
+                      ifscCtrl.text = brMatch?.ifsc ?? '';
                     });
                   },
                 ),
