@@ -3215,7 +3215,16 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   showAppCaution(context, "Invalid Reporting Date", "Date of reporting cannot be less than truck loading date (${DateFormat('dd/MM/yyyy').format(loadingDate)}).");
                   return;
                 }
+                final maxAllowedBal = _computePendingBalanceForLR(selectedLR);
                 final bal = double.tryParse(balCtrl.text) ?? 0.0;
+                if (bal > maxAllowedBal + 0.01) {
+                  showAppCaution(
+                    context,
+                    "Invalid Pending Balance",
+                    "Pending Balance (₹${bal.toInt()}) cannot exceed Agreed Hire minus Advance Paid (₹${maxAllowedBal.toInt()}).",
+                  );
+                  return;
+                }
                 final varai = double.tryParse(varaiCtrl.text) ?? 0.0;
                 final det = double.tryParse(detAmtCtrl.text) ?? 0.0;
                 final sh = double.tryParse(shortageCtrl.text) ?? 0.0;
@@ -3355,6 +3364,17 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                 final det = double.tryParse(detAmtCtrl.text) ?? sheet.detentionCharges;
                 final varai = double.tryParse(varaiCtrl.text) ?? sheet.unloadingVaraiCharges;
                 final bal = double.tryParse(balCtrl.text) ?? sheet.pendingBalanceAmount;
+                if (matchedLR != null) {
+                  final maxAllowedBal = _computePendingBalanceForLR(matchedLR);
+                  if (maxAllowedBal > 0 && bal > maxAllowedBal + 0.01) {
+                    showAppCaution(
+                      context,
+                      "Invalid Pending Balance",
+                      "Pending Balance (₹${bal.toInt()}) cannot exceed Agreed Hire minus Advance Paid (₹${maxAllowedBal.toInt()}).",
+                    );
+                    return;
+                  }
+                }
                 final net = (bal + varai + det) - (sheet.shortageBreakageCharges + sheet.mamulCommission);
                 setState(() {
                   sheet.reportingDate = DateFormat('dd/MM/yyyy').format(reportingDate);

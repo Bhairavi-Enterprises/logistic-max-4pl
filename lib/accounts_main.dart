@@ -1134,12 +1134,55 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                             Text("Broker / Supplier: ${s.brokerName}", style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
                             Text("Reported: ${s.reportingDate} -> Unloaded: ${s.unloadingDate} (${s.detentionDays}d detention)", style: const TextStyle(fontSize: 12)),
                             const Divider(),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text("Net Balance Payable:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.indigo)),
-                                Text("₹${s.netPayableToBroker.toInt()}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.indigo)),
-                              ],
+                            Builder(
+                              builder: (context) {
+                                final memoMatch = _memos.cast<FreightMemoModel?>().firstWhere(
+                                  (m) => m != null && m.lrNo.trim().toLowerCase() == s.lrNo.trim().toLowerCase(),
+                                  orElse: () => null,
+                                );
+                                final indMatch = _indents.cast<IndentModel?>().firstWhere(
+                                  (i) => i != null && i.indentNo.trim().toLowerCase() == lrObj.indentNo.trim().toLowerCase(),
+                                  orElse: () => null,
+                                );
+                                final double agreedHire = memoMatch?.hireCharge ?? indMatch?.hireCharge ?? 0.0;
+                                final double actualAdv = memoMatch != null
+                                    ? (memoMatch.actualAdvancePaid > 0 ? memoMatch.actualAdvancePaid : memoMatch.advanceAmount)
+                                    : 0.0;
+                                Widget itemRow(String label, String val, {Color? color, bool bold = false}) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 1.5),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(label, style: TextStyle(fontSize: 12, fontWeight: bold ? FontWeight.bold : FontWeight.normal, color: color ?? Colors.black87)),
+                                        Text(val, style: TextStyle(fontSize: 12, fontWeight: bold ? FontWeight.bold : FontWeight.w600, color: color ?? Colors.black87)),
+                                      ],
+                                    ),
+                                  );
+                                }
+                                return Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.indigo.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.indigo.shade100),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (agreedHire > 0) itemRow("Agreed Hire", "₹${agreedHire.toInt()}"),
+                                      if (actualAdv > 0) itemRow("Less: Actual Advance Paid", "- ₹${actualAdv.toInt()}", color: Colors.green.shade800),
+                                      itemRow("Pending Balance (Hire - Adv)", "₹${s.pendingBalanceAmount.toInt()}", bold: true),
+                                      itemRow("Add: Detention (${s.detentionDays} day${s.detentionDays == 1 ? '' : 's'})", "+ ₹${s.detentionCharges.toInt()}"),
+                                      itemRow("Add: Varai / Unloading", "+ ₹${s.unloadingVaraiCharges.toInt()}"),
+                                      itemRow("Less: Shortage / Breakage Ded.", "- ₹${s.shortageBreakageCharges.toInt()}", color: Colors.red.shade800),
+                                      itemRow("Less: Mamul", "- ₹${s.mamulCommission.toInt()}", color: Colors.red.shade800),
+                                      const Divider(height: 10),
+                                      itemRow("Net Balance Payable", "₹${s.netPayableToBroker.toInt()}", color: Colors.indigo.shade900, bold: true),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
                             if (isPaid) ...[
                               const SizedBox(height: 8),
