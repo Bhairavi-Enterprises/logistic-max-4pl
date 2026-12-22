@@ -55,9 +55,9 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
   String _selectedMasterOwnerFilter = "All Entities";
   String _masterRegisterSearchQuery = "";
   Timer? _pollingTimer;
-  String _memoStatusFilter = "All";
+  String _memoStatusFilter = "Pending";
   String _memoSearchQuery = "";
-  final String _sheetStatusFilter = "All";
+  String _sheetStatusFilter = "Pending";
   String _sheetSearchQuery = "";
 
   final List<ClientFreightInvoiceModel> _invoices = [];
@@ -69,7 +69,7 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
 
   final String _lrSearchQuery = "";
   DateTimeRange? _selectedDateRange;
-  String _lrPrintFilter = "All";
+  String _lrPrintFilter = "Ready to Print";
 
   final List<LRModel> _lrs = [];
   final List<FreightMemoModel> _memos = [];
@@ -2086,6 +2086,9 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
 
   Widget _buildBalanceSheetsTab() {
     final filtered = _balanceSheets.where((s) {
+      final bool isPaid = s.status == "Approved & Paid" || s.paymentUtr.trim().isNotEmpty;
+      if (_sheetStatusFilter == "Pending" && isPaid) return false;
+      if (_sheetStatusFilter == "Paid" && !isPaid) return false;
       if (_sheetSearchQuery.isNotEmpty) {
         final q = _sheetSearchQuery.toLowerCase();
         if (!s.sheetNo.toLowerCase().contains(q) && !s.lrNo.toLowerCase().contains(q) && !s.lorryNo.toLowerCase().contains(q) && !s.brokerName.toLowerCase().contains(q)) {
@@ -2100,27 +2103,48 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           color: Colors.blueGrey.shade50,
-          child: Row(
+          child: Column(
             children: [
-              Expanded(
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: "Search Sheet No., LR No., Truck, Broker...",
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                    fillColor: Colors.white,
-                    filled: true,
-                    isDense: true,
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: "Search Sheet No., LR No., Truck, Broker...",
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                        fillColor: Colors.white,
+                        filled: true,
+                        isDense: true,
+                      ),
+                      onChanged: (val) => setState(() => _sheetSearchQuery = val.trim()),
+                    ),
                   ),
-                  onChanged: (val) => setState(() => _sheetSearchQuery = val.trim()),
-                ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text("New Sheet"),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey.shade900, foregroundColor: Colors.white),
+                    onPressed: _openCreateBalanceSheetDialog,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text("New Sheet"),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey.shade900, foregroundColor: Colors.white),
-                onPressed: _openCreateBalanceSheetDialog,
+              const SizedBox(height: 8),
+              Row(
+                children: ["Pending", "Paid", "All"].map((st) {
+                  final selected = _sheetStatusFilter == st;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(st, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: selected ? Colors.white : Colors.blueGrey.shade900)),
+                      selected: selected,
+                      selectedColor: Colors.blueGrey.shade900,
+                      onSelected: (val) {
+                        if (val) setState(() => _sheetStatusFilter = st);
+                      },
+                    ),
+                  );
+                }).toList(),
               ),
             ],
           ),

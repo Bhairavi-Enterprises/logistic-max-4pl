@@ -1393,6 +1393,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
   Widget _buildGateLRsList() {
     final curClient = _activeClient;
     final visibleLRs = _lrs.where((lr) {
+      if (lr.isPrinted) return false;
       if (curClient != null && lr.consignorName.trim().toLowerCase() != curClient.name.trim().toLowerCase()) return false;
       return true;
     }).toList();

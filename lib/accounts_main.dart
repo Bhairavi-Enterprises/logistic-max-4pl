@@ -430,7 +430,13 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
   }
 
   Widget _buildOwnerIndentsFulfillmentTab() {
-    final filters = ["All", "Pending Placement", "Alt Approval Pending", "Truck Assigned / Gate-In", "Dispatched"];
+    final billedLrNos = <String>{};
+    for (final inv in _invoices) {
+      for (final it in inv.items) {
+        billedLrNos.add(it.lrNo.trim().toLowerCase());
+      }
+    }
+    final filters = ["All", "Pending Placement", "Alt Approval Pending", "Truck Assigned / Gate-In", "Dispatched", "Billed"];
     final visible = _indents.where((ind) {
       if (_indentStatusFilter == "All") return ind.status != "Deleted";
       if (_indentStatusFilter == "Pending Placement") {
@@ -441,6 +447,13 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
         return ind.assignedTruckNo.trim().isNotEmpty && ind.status != "Dispatched" && ind.status != "Deleted";
       }
       if (_indentStatusFilter == "Dispatched") return ind.status == "Dispatched";
+      if (_indentStatusFilter == "Billed") {
+        final linked = _lrs.cast<LRModel?>().firstWhere(
+          (l) => l != null && l.indentNo.trim().toLowerCase() == ind.indentNo.trim().toLowerCase(),
+          orElse: () => null,
+        );
+        return linked != null && billedLrNos.contains(linked.lrNo.trim().toLowerCase());
+      }
       return true;
     }).toList();
 
@@ -1099,7 +1112,12 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text("Sheet #${s.sheetNo} • LR #${s.lrNo}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.indigo)),
+                                Expanded(
+                                  child: Text(
+                                    "Sheet #${s.sheetNo}",
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.indigo),
+                                  ),
+                                ),
                                 Row(
                                   children: [
                                     Container(
@@ -1128,6 +1146,11 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                                   ],
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "LR #${s.lrNo}",
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Colors.indigo),
                             ),
                             const SizedBox(height: 6),
                             Text("Vehicle: ${s.lorryNo} • Destination: ${s.destination}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),

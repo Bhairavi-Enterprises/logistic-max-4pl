@@ -1302,9 +1302,9 @@ class CloudSyncService {
   }
 
   static Future<List<ClientMasterModel>> fetchClients({bool allTenantsForClientGate = false}) async {
-    final filter = allTenantsForClientGate
-        ? "select=*&limit=500"
-        : "select=*&transporter_id=eq.${Uri.encodeComponent(activeTransporterId)}&limit=500";
+    // Always fetch all client rows so multi-transporter assignments stored in the
+    // `transporters` JSONB array are visible to each assigned tenant (e.g. TRN-03).
+    const filter = "select=*&limit=500";
     final url = Uri.parse("$baseUrl/clients?$filter");
     final snapKey = allTenantsForClientGate ? 'clients_all' : 'clients_$activeTransporterId';
     String? bodyText;
@@ -1342,6 +1342,15 @@ class CloudSyncService {
               .map((t) => Map<String, dynamic>.from(t))
               .toList();
           final cName = _parseString(m['name']).trim();
+          final primaryTid = _parseString(m['transporter_id'], 'TRN-01').trim().toUpperCase();
+          final targetTid = activeTransporterId.trim().toUpperCase();
+          final bool assignedInJsonb = trnList.any((t) {
+            final tId = (t['id'] ?? t['transporter_id'] ?? '').toString().trim().toUpperCase();
+            return tId == targetTid && t['active'] != false;
+          });
+          if (!allTenantsForClientGate && primaryTid != targetTid && !assignedInJsonb) {
+            return ClientMasterModel(name: '', address: '', gst: '', phone: '', destinations: []);
+          }
           if (cName.isNotEmpty && trnList.isNotEmpty) {
             trnByClientKey[cName.toLowerCase()] = trnList;
           }
