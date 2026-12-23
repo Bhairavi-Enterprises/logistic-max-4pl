@@ -154,7 +154,7 @@ class CloudSyncService {
   static final List<BalanceSheetModel> _cachedSheets = [];
   static final List<BrokerMasterModel> _cachedBrokers = [];
   static final List<ClientMasterModel> _cachedClients = [];
-  static final Map<String, List>> clientTransportersByClientName = {};
+  static final Map<String, List<Map<String, dynamic>>> clientTransportersByClientName = {};
   static final List<ClientFreightInvoiceModel> _cachedInvoices = [];
   static final List<TransporterOwnerProfileModel> _cachedOwners = [];
   static String? _boundClientName;
@@ -1302,6 +1302,8 @@ class CloudSyncService {
   }
 
   static Future<List<ClientMasterModel>> fetchClients({bool allTenantsForClientGate = false}) async {
+    // Always fetch all client rows so multi-transporter assignments stored in the
+    // `transporters` JSONB array are visible to each assigned tenant (e.g. TRN-03).
     const filter = "select=*&limit=500";
     final url = Uri.parse("$baseUrl/clients?$filter");
     final snapKey = allTenantsForClientGate ? 'clients_all' : 'clients_$activeTransporterId';
@@ -1322,7 +1324,7 @@ class CloudSyncService {
           _cachedClients.clear();
           return [];
         }
-        final Map<String, List>> trnByClientKey = {};
+        final Map<String, List<Map<String, dynamic>>> trnByClientKey = {};
         final rawList = rows.map((r) {
           final m = r as Map<String, dynamic>;
           final destRaw = (m['destinations'] is List) ? (m['destinations'] as List<dynamic>) : <dynamic>[];
@@ -1336,7 +1338,7 @@ class CloudSyncService {
               .toList();
           final trnRaw = (m['transporters'] is List) ? (m['transporters'] as List<dynamic>) : <dynamic>[];
           final trnList = trnRaw
-              .whereType()
+              .whereType<Map>()
               .map((t) => Map<String, dynamic>.from(t))
               .toList();
           final cName = _parseString(m['name']).trim();
@@ -1402,14 +1404,15 @@ class CloudSyncService {
     return List<ClientMasterModel>.from(_cachedClients);
   }
 
-  static List> getClientTransporters(String clientName) {
+
+  static List<Map<String, dynamic>> getClientTransporters(String clientName) {
     final key = clientName.trim().toLowerCase();
     if (clientTransportersByClientName.containsKey(key)) {
-      return List>.from(clientTransportersByClientName[key]!);
+      return List<Map<String, dynamic>>.from(clientTransportersByClientName[key]!);
     }
     final baseKey = key.replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '').trim();
     if (clientTransportersByClientName.containsKey(baseKey)) {
-      return List>.from(clientTransportersByClientName[baseKey]!);
+      return List<Map<String, dynamic>>.from(clientTransportersByClientName[baseKey]!);
     }
     return const [];
   }
@@ -1502,8 +1505,9 @@ class CloudSyncService {
     return List<BrokerMasterModel>.from(_cachedBrokers);
   }
 
-  static final Map<String, List>> _brokerTrucksCache = {};
-  static final Map<String, List>> _destConsigneesCache = {};
+
+  static final Map<String, List<Map<String, String>>> _brokerTrucksCache = {};
+  static final Map<String, List<Map<String, String>>> _destConsigneesCache = {};
 
   static String _brokerTruckKey(String tid, String brokerName) =>
       "${tid.trim().toUpperCase()}::${brokerName.trim().toLowerCase()}";
@@ -1511,7 +1515,7 @@ class CloudSyncService {
   static String _destConsigneeKey(String tid, String clientName, String destination) =>
       "${tid.trim().toUpperCase()}::${clientName.trim().toLowerCase()}::${destination.trim().toUpperCase()}";
 
-  static Future>>> fetchBrokerTrucks() async {
+  static Future<Map<String, List<Map<String, String>>>> fetchBrokerTrucks() async {
     final tid = activeTransporterId.trim().toUpperCase();
     final snapKey = 'broker_trucks_$tid';
     try {
@@ -1519,7 +1523,7 @@ class CloudSyncService {
       final resp = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
         final rows = jsonDecode(resp.body) as List<dynamic>;
-        final Map<String, List>> map = {};
+        final Map<String, List<Map<String, String>>> map = {};
         for (final r in rows) {
           final m = r as Map<String, dynamic>;
           final bName = _parseString(m['broker_name']).trim();
@@ -1545,10 +1549,10 @@ class CloudSyncService {
     if (cached != null) {
       try {
         final decoded = jsonDecode(cached) as Map<String, dynamic>;
-        final Map<String, List>> map = {};
+        final Map<String, List<Map<String, String>>> map = {};
         decoded.forEach((k, v) {
           if (v is List) {
-            map[k] = v.whereType().map((item) => {
+            map[k] = v.whereType<Map>().map((item) => {
               'truck_no': (item['truck_no'] ?? '').toString(),
               'driver_name': (item['driver_name'] ?? '').toString(),
               'driver_phone': (item['driver_phone'] ?? '').toString(),
@@ -1561,12 +1565,12 @@ class CloudSyncService {
         return map;
       } catch (_) {}
     }
-    return Map<String, List>>.from(_brokerTrucksCache);
+    return Map<String, List<Map<String, String>>>.from(_brokerTrucksCache);
   }
 
-  static List> getTrucksForBroker(String brokerName) {
+  static List<Map<String, String>> getTrucksForBroker(String brokerName) {
     final tid = activeTransporterId.trim().toUpperCase();
-    return List>.from(_brokerTrucksCache[_brokerTruckKey(tid, brokerName)] ?? const []);
+    return List<Map<String, String>>.from(_brokerTrucksCache[_brokerTruckKey(tid, brokerName)] ?? const []);
   }
 
   static Future<void> upsertBrokerTruck({
@@ -1580,7 +1584,7 @@ class CloudSyncService {
     if (bClean.isEmpty || tClean.isEmpty) return;
     final tid = activeTransporterId.trim().toUpperCase();
     final key = _brokerTruckKey(tid, bClean);
-    final list = List>.from(_brokerTrucksCache[key] ?? const []);
+    final list = List<Map<String, String>>.from(_brokerTrucksCache[key] ?? const []);
     list.removeWhere((x) => x['truck_no'] == tClean);
     list.add({
       'truck_no': tClean,
@@ -1609,7 +1613,7 @@ class CloudSyncService {
     } catch (_) {}
   }
 
-  static Future>>> fetchDestinationConsignees() async {
+  static Future<Map<String, List<Map<String, String>>>> fetchDestinationConsignees() async {
     final tid = activeTransporterId.trim().toUpperCase();
     final snapKey = 'dest_consignees_$tid';
     try {
@@ -1617,7 +1621,7 @@ class CloudSyncService {
       final resp = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
         final rows = jsonDecode(resp.body) as List<dynamic>;
-        final Map<String, List>> map = {};
+        final Map<String, List<Map<String, String>>> map = {};
         for (final r in rows) {
           final m = r as Map<String, dynamic>;
           final cName = _parseString(m['client_name']).trim();
@@ -1644,10 +1648,10 @@ class CloudSyncService {
     if (cached != null) {
       try {
         final decoded = jsonDecode(cached) as Map<String, dynamic>;
-        final Map<String, List>> map = {};
+        final Map<String, List<Map<String, String>>> map = {};
         decoded.forEach((k, v) {
           if (v is List) {
-            map[k] = v.whereType().map((item) => {
+            map[k] = v.whereType<Map>().map((item) => {
               'id': (item['id'] ?? '').toString(),
               'name': (item['name'] ?? '').toString(),
               'address': (item['address'] ?? '').toString(),
@@ -1660,12 +1664,12 @@ class CloudSyncService {
         return map;
       } catch (_) {}
     }
-    return Map<String, List>>.from(_destConsigneesCache);
+    return Map<String, List<Map<String, String>>>.from(_destConsigneesCache);
   }
 
-  static List> getConsigneesForDestination(String clientName, String destination) {
+  static List<Map<String, String>> getConsigneesForDestination(String clientName, String destination) {
     final tid = activeTransporterId.trim().toUpperCase();
-    return List>.from(
+    return List<Map<String, String>>.from(
       _destConsigneesCache[_destConsigneeKey(tid, clientName, destination)] ?? const [],
     );
   }
@@ -1687,7 +1691,7 @@ class CloudSyncService {
         ? existingId
         : "${tid}_${cClean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${dClean.replaceAll(RegExp(r'[^A-Z0-9]'), '')}_${consClean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}";
 
-    final list = List>.from(_destConsigneesCache[key] ?? const []);
+    final list = List<Map<String, String>>.from(_destConsigneesCache[key] ?? const []);
     list.removeWhere((x) => x['id'] == id || (x['name'] ?? '').toLowerCase() == consClean.toLowerCase());
     list.add({
       'id': id,
@@ -1718,7 +1722,7 @@ class CloudSyncService {
   static Future<void> deleteDestinationConsignee(String id, String clientName, String destination) async {
     final tid = activeTransporterId.trim().toUpperCase();
     final key = _destConsigneeKey(tid, clientName, destination);
-    final list = List>.from(_destConsigneesCache[key] ?? const []);
+    final list = List<Map<String, String>>.from(_destConsigneesCache[key] ?? const []);
     list.removeWhere((x) => x['id'] == id);
     _destConsigneesCache[key] = list;
     await _saveLocalSnapshot('dest_consignees_$tid', jsonEncode(_destConsigneesCache));
