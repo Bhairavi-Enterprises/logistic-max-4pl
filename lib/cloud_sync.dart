@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'models.dart';
 
-const String supabaseUrl = "YOUR_SUPABASE_PROJECT_URL";
-const String supabaseAnonKey = "YOUR_SUPABASE_ANON_KEY";
+const String supabaseUrl = "https://siddqdihboetrcispccx.supabase.co";
+const String supabaseAnonKey = "sb_publishable_R4RdBoguG1Wj1An8pfCjqw_jcsBJxYt";
 
 class CloudSyncService {
   static String get cleanRootUrl {
@@ -154,7 +154,7 @@ class CloudSyncService {
   static final List<BalanceSheetModel> _cachedSheets = [];
   static final List<BrokerMasterModel> _cachedBrokers = [];
   static final List<ClientMasterModel> _cachedClients = [];
-  static final Map<String, List<Map<String, dynamic>>> clientTransportersByClientName = {};
+  static final Map<String, List>> clientTransportersByClientName = {};
   static final List<ClientFreightInvoiceModel> _cachedInvoices = [];
   static final List<TransporterOwnerProfileModel> _cachedOwners = [];
   static String? _boundClientName;
@@ -1302,8 +1302,6 @@ class CloudSyncService {
   }
 
   static Future<List<ClientMasterModel>> fetchClients({bool allTenantsForClientGate = false}) async {
-    // Always fetch all client rows so multi-transporter assignments stored in the
-    // `transporters` JSONB array are visible to each assigned tenant (e.g. TRN-03).
     const filter = "select=*&limit=500";
     final url = Uri.parse("$baseUrl/clients?$filter");
     final snapKey = allTenantsForClientGate ? 'clients_all' : 'clients_$activeTransporterId';
@@ -1324,7 +1322,7 @@ class CloudSyncService {
           _cachedClients.clear();
           return [];
         }
-        final Map<String, List<Map<String, dynamic>>> trnByClientKey = {};
+        final Map<String, List>> trnByClientKey = {};
         final rawList = rows.map((r) {
           final m = r as Map<String, dynamic>;
           final destRaw = (m['destinations'] is List) ? (m['destinations'] as List<dynamic>) : <dynamic>[];
@@ -1338,7 +1336,7 @@ class CloudSyncService {
               .toList();
           final trnRaw = (m['transporters'] is List) ? (m['transporters'] as List<dynamic>) : <dynamic>[];
           final trnList = trnRaw
-              .whereType<Map>()
+              .whereType()
               .map((t) => Map<String, dynamic>.from(t))
               .toList();
           final cName = _parseString(m['name']).trim();
@@ -1404,15 +1402,14 @@ class CloudSyncService {
     return List<ClientMasterModel>.from(_cachedClients);
   }
 
-
-  static List<Map<String, dynamic>> getClientTransporters(String clientName) {
+  static List> getClientTransporters(String clientName) {
     final key = clientName.trim().toLowerCase();
     if (clientTransportersByClientName.containsKey(key)) {
-      return List<Map<String, dynamic>>.from(clientTransportersByClientName[key]!);
+      return List>.from(clientTransportersByClientName[key]!);
     }
     final baseKey = key.replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '').trim();
     if (clientTransportersByClientName.containsKey(baseKey)) {
-      return List<Map<String, dynamic>>.from(clientTransportersByClientName[baseKey]!);
+      return List>.from(clientTransportersByClientName[baseKey]!);
     }
     return const [];
   }
@@ -1503,6 +1500,231 @@ class CloudSyncService {
       }
     } catch (_) {}
     return List<BrokerMasterModel>.from(_cachedBrokers);
+  }
+
+  static final Map<String, List>> _brokerTrucksCache = {};
+  static final Map<String, List>> _destConsigneesCache = {};
+
+  static String _brokerTruckKey(String tid, String brokerName) =>
+      "${tid.trim().toUpperCase()}::${brokerName.trim().toLowerCase()}";
+
+  static String _destConsigneeKey(String tid, String clientName, String destination) =>
+      "${tid.trim().toUpperCase()}::${clientName.trim().toLowerCase()}::${destination.trim().toUpperCase()}";
+
+  static Future>>> fetchBrokerTrucks() async {
+    final tid = activeTransporterId.trim().toUpperCase();
+    final snapKey = 'broker_trucks_$tid';
+    try {
+      final uri = Uri.parse("$baseUrl/broker_trucks?transporter_id=eq.${Uri.encodeComponent(tid)}&select=*");
+      final resp = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 10));
+      if (resp.statusCode == 200) {
+        final rows = jsonDecode(resp.body) as List<dynamic>;
+        final Map<String, List>> map = {};
+        for (final r in rows) {
+          final m = r as Map<String, dynamic>;
+          final bName = _parseString(m['broker_name']).trim();
+          final truckNo = _parseString(m['truck_no']).trim().toUpperCase();
+          if (bName.isEmpty || truckNo.isEmpty) continue;
+          final key = _brokerTruckKey(tid, bName);
+          map.putIfAbsent(key, () => []);
+          map[key]!.removeWhere((x) => x['truck_no'] == truckNo);
+          map[key]!.add({
+            'truck_no': truckNo,
+            'driver_name': _parseString(m['driver_name']).trim(),
+            'driver_phone': _parseString(m['driver_phone']).trim(),
+          });
+        }
+        _brokerTrucksCache
+          ..clear()
+          ..addAll(map);
+        await _saveLocalSnapshot(snapKey, jsonEncode(map));
+        return map;
+      }
+    } catch (_) {}
+    final cached = await _loadLocalSnapshot(snapKey);
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached) as Map<String, dynamic>;
+        final Map<String, List>> map = {};
+        decoded.forEach((k, v) {
+          if (v is List) {
+            map[k] = v.whereType().map((item) => {
+              'truck_no': (item['truck_no'] ?? '').toString(),
+              'driver_name': (item['driver_name'] ?? '').toString(),
+              'driver_phone': (item['driver_phone'] ?? '').toString(),
+            }).toList();
+          }
+        });
+        _brokerTrucksCache
+          ..clear()
+          ..addAll(map);
+        return map;
+      } catch (_) {}
+    }
+    return Map<String, List>>.from(_brokerTrucksCache);
+  }
+
+  static List> getTrucksForBroker(String brokerName) {
+    final tid = activeTransporterId.trim().toUpperCase();
+    return List>.from(_brokerTrucksCache[_brokerTruckKey(tid, brokerName)] ?? const []);
+  }
+
+  static Future<void> upsertBrokerTruck({
+    required String brokerName,
+    required String truckNo,
+    required String driverName,
+    required String driverPhone,
+  }) async {
+    final bClean = brokerName.trim();
+    final tClean = truckNo.trim().toUpperCase();
+    if (bClean.isEmpty || tClean.isEmpty) return;
+    final tid = activeTransporterId.trim().toUpperCase();
+    final key = _brokerTruckKey(tid, bClean);
+    final list = List>.from(_brokerTrucksCache[key] ?? const []);
+    list.removeWhere((x) => x['truck_no'] == tClean);
+    list.add({
+      'truck_no': tClean,
+      'driver_name': driverName.trim(),
+      'driver_phone': driverPhone.trim(),
+    });
+    _brokerTrucksCache[key] = list;
+    await _saveLocalSnapshot('broker_trucks_$tid', jsonEncode(_brokerTrucksCache));
+
+    try {
+      final id = "${tid}_${bClean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${tClean.replaceAll(RegExp(r'[^A-Z0-9]'), '')}";
+      final uri = Uri.parse("$baseUrl/broker_trucks?on_conflict=id");
+      await http.post(
+        uri,
+        headers: _headers,
+        body: jsonEncode([{
+          'id': id,
+          'transporter_id': tid,
+          'broker_name': bClean,
+          'truck_no': tClean,
+          'driver_name': driverName.trim(),
+          'driver_phone': driverPhone.trim(),
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        }]),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
+
+  static Future>>> fetchDestinationConsignees() async {
+    final tid = activeTransporterId.trim().toUpperCase();
+    final snapKey = 'dest_consignees_$tid';
+    try {
+      final uri = Uri.parse("$baseUrl/destination_consignees?transporter_id=eq.${Uri.encodeComponent(tid)}&select=*");
+      final resp = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 10));
+      if (resp.statusCode == 200) {
+        final rows = jsonDecode(resp.body) as List<dynamic>;
+        final Map<String, List>> map = {};
+        for (final r in rows) {
+          final m = r as Map<String, dynamic>;
+          final cName = _parseString(m['client_name']).trim();
+          final dest = _parseString(m['destination']).trim().toUpperCase();
+          final consName = _parseString(m['consignee_name']).trim();
+          if (cName.isEmpty || dest.isEmpty || consName.isEmpty) continue;
+          final key = _destConsigneeKey(tid, cName, dest);
+          map.putIfAbsent(key, () => []);
+          map[key]!.removeWhere((x) => (x['name'] ?? '').toLowerCase() == consName.toLowerCase());
+          map[key]!.add({
+            'id': _parseString(m['id']),
+            'name': consName,
+            'address': _parseString(m['consignee_address']).trim(),
+          });
+        }
+        _destConsigneesCache
+          ..clear()
+          ..addAll(map);
+        await _saveLocalSnapshot(snapKey, jsonEncode(map));
+        return map;
+      }
+    } catch (_) {}
+    final cached = await _loadLocalSnapshot(snapKey);
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached) as Map<String, dynamic>;
+        final Map<String, List>> map = {};
+        decoded.forEach((k, v) {
+          if (v is List) {
+            map[k] = v.whereType().map((item) => {
+              'id': (item['id'] ?? '').toString(),
+              'name': (item['name'] ?? '').toString(),
+              'address': (item['address'] ?? '').toString(),
+            }).toList();
+          }
+        });
+        _destConsigneesCache
+          ..clear()
+          ..addAll(map);
+        return map;
+      } catch (_) {}
+    }
+    return Map<String, List>>.from(_destConsigneesCache);
+  }
+
+  static List> getConsigneesForDestination(String clientName, String destination) {
+    final tid = activeTransporterId.trim().toUpperCase();
+    return List>.from(
+      _destConsigneesCache[_destConsigneeKey(tid, clientName, destination)] ?? const [],
+    );
+  }
+
+  static Future<void> upsertDestinationConsignee({
+    String? existingId,
+    required String clientName,
+    required String destination,
+    required String consigneeName,
+    required String consigneeAddress,
+  }) async {
+    final cClean = clientName.trim();
+    final dClean = destination.trim().toUpperCase();
+    final consClean = consigneeName.trim();
+    if (cClean.isEmpty || dClean.isEmpty || consClean.isEmpty) return;
+    final tid = activeTransporterId.trim().toUpperCase();
+    final key = _destConsigneeKey(tid, cClean, dClean);
+    final id = (existingId != null && existingId.isNotEmpty)
+        ? existingId
+        : "${tid}_${cClean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${dClean.replaceAll(RegExp(r'[^A-Z0-9]'), '')}_${consClean.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}";
+
+    final list = List>.from(_destConsigneesCache[key] ?? const []);
+    list.removeWhere((x) => x['id'] == id || (x['name'] ?? '').toLowerCase() == consClean.toLowerCase());
+    list.add({
+      'id': id,
+      'name': consClean,
+      'address': consigneeAddress.trim(),
+    });
+    _destConsigneesCache[key] = list;
+    await _saveLocalSnapshot('dest_consignees_$tid', jsonEncode(_destConsigneesCache));
+
+    try {
+      final uri = Uri.parse("$baseUrl/destination_consignees?on_conflict=id");
+      await http.post(
+        uri,
+        headers: _headers,
+        body: jsonEncode([{
+          'id': id,
+          'transporter_id': tid,
+          'client_name': cClean,
+          'destination': dClean,
+          'consignee_name': consClean,
+          'consignee_address': consigneeAddress.trim(),
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        }]),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
+
+  static Future<void> deleteDestinationConsignee(String id, String clientName, String destination) async {
+    final tid = activeTransporterId.trim().toUpperCase();
+    final key = _destConsigneeKey(tid, clientName, destination);
+    final list = List>.from(_destConsigneesCache[key] ?? const []);
+    list.removeWhere((x) => x['id'] == id);
+    _destConsigneesCache[key] = list;
+    await _saveLocalSnapshot('dest_consignees_$tid', jsonEncode(_destConsigneesCache));
+    try {
+      await http.delete(Uri.parse("$baseUrl/destination_consignees?id=eq.${Uri.encodeComponent(id)}"), headers: _headers);
+    } catch (_) {}
   }
 
   static Future<bool> deleteBrokerFromCloud(String brokerName) async {

@@ -868,7 +868,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                   children: [
                     Text("Beneficiary: ${memo.advancePayeeName}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.indigo)),
                     Text("Role: ${memo.advancePayeeRole} • Memo Advance: ₹${memo.advanceAmount.toInt()}", style: const TextStyle(fontSize: 12)),
-                    Text("Total Agreed Hire Price: ₹${memo.hireCharge.toInt()}", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.brown.shade900)),
+                    Text("Total Agreed Hire Price: ₹${memo.hireCharge.toInt()}", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.brown.shade900)),
                   ],
                 ),
               ),
@@ -1868,7 +1868,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
 
   Widget _buildMastersAndTariffsTab() {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Column(
         children: [
           Container(
@@ -1879,6 +1879,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
               isScrollable: true,
               tabs: [
                 Tab(icon: Icon(Icons.domain), text: "Client Tariff Master"),
+                Tab(icon: Icon(Icons.location_on), text: "Dest. Consignees"),
                 Tab(icon: Icon(Icons.local_shipping), text: "Broker Profiles"),
                 Tab(icon: Icon(Icons.business), text: "Firm Profile & LR Terms"),
               ],
@@ -1888,6 +1889,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
             child: TabBarView(
               children: [
                 _buildClientMaster(),
+                _buildDestinationConsigneesMaster(),
                 _buildBrokerMaster(),
                 _buildOwnerMaster(),
               ],
@@ -2013,6 +2015,142 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
             child: const Text("Save Client"),
           ),
         ],
+      ),
+    );
+  }
+
+
+  Widget _buildDestinationConsigneesMaster() {
+    final rows = >[];
+    for (final c in _clients) {
+      final dests = c.destinations.map((d) => d.city.trim().toUpperCase()).where((s) => s.isNotEmpty).toSet().toList()..sort();
+      for (final dest in dests) {
+        final consList = CloudSyncService.getConsigneesForDestination(c.name, dest);
+        for (final mc in consList) {
+          rows.add({
+            'id': mc['id'] ?? '',
+            'client': c.name,
+            'destination': dest,
+            'name': mc['name'] ?? '',
+            'address': mc['address'] ?? '',
+          });
+        }
+      }
+    }
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          color: Colors.indigo.shade50,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Saved Consignees: ${rows.length}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.indigo)),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text("Add / Edit Consignee"),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo.shade900, foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                onPressed: () => _openDestinationConsigneeDialog(),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: rows.isEmpty
+              ? const Center(child: Text("No Destination-Consignees saved yet.", style: TextStyle(color: Colors.grey)))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: rows.length,
+                  itemBuilder: (context, idx) {
+                    final r = rows[idx];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text("${r['name']} (${r['destination']})", style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text("${r['client']} • ${r['address']}"),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined, color: Colors.indigo),
+                              onPressed: () => _openDestinationConsigneeDialog(existing: r),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () async {
+                                await CloudSyncService.deleteDestinationConsignee(
+                                  r['id'] ?? '',
+                                  r['client'] ?? '',
+                                  r['destination'] ?? '',
+                                );
+                                setState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  void _openDestinationConsigneeDialog({Map<String, String>? existing}) {
+    if (_clients.isEmpty) return;
+    String selectedClient = existing?['client'] ?? _clients.first.name;
+    final destCtrl = TextEditingController(text: existing?['destination'] ?? '');
+    final nameCtrl = TextEditingController(text: existing?['name'] ?? '');
+    final addrCtrl = TextEditingController(text: existing?['address'] ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          title: Text(existing == null ? "Add Destination Consignee" : "Edit Destination Consignee"),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: _clients.any((c) => c.name == selectedClient) ? selectedClient : _clients.first.name,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: "Client Factory *", border: OutlineInputBorder(), isDense: true),
+                  items: _clients.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name, style: const TextStyle(fontSize: 12)))).toList(),
+                  onChanged: (v) {
+                    if (v != null) setDlgState(() => selectedClient = v);
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: destCtrl, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: "Destination City *", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: "Consignee Name *", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: addrCtrl, maxLines: 2, decoration: const InputDecoration(labelText: "Consignee Address *", border: OutlineInputBorder(), isDense: true)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+            ElevatedButton(
+              onPressed: () async {
+                if (destCtrl.text.trim().isEmpty || nameCtrl.text.trim().isEmpty) return;
+                await CloudSyncService.upsertDestinationConsignee(
+                  existingId: existing?['id'],
+                  clientName: selectedClient,
+                  destination: destCtrl.text.trim().toUpperCase(),
+                  consigneeName: nameCtrl.text.trim(),
+                  consigneeAddress: addrCtrl.text.trim(),
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+                setState(() {});
+              },
+              child: const Text("Save"),
+            ),
+          ],
+        ),
       ),
     );
   }

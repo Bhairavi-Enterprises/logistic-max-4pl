@@ -110,7 +110,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
     final activeClient = _activeClient;
     final clientTrns = activeClient != null
         ? CloudSyncService.getClientTransporters(activeClient.name)
-        : const <Map<String, dynamic>>[];
+        : const >[];
 
     if (clientTrns.isEmpty) {
       return List<TransporterTenantModel>.from(_tenants);
@@ -1393,7 +1393,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
   Widget _buildGateLRsList() {
     final curClient = _activeClient;
     final visibleLRs = _lrs.where((lr) {
-      if (lr.isPrinted) return false;
+      if (lr.isPrinted || lr.status.trim().toLowerCase() == "printed & dispatched") return false;
       if (curClient != null && lr.consignorName.trim().toLowerCase() != curClient.name.trim().toLowerCase()) return false;
       return true;
     }).toList();
@@ -1498,6 +1498,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
             setState(() {
               lr.isPrinted = true;
               lr.status = "Printed & Dispatched";
+              _lrs.removeWhere((item) => item.lrNo == lr.lrNo);
             });
             CloudSyncService.markLRAsPrinted(lr.lrNo);
           },

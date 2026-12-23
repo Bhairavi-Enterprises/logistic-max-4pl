@@ -250,6 +250,8 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
         CloudSyncService.fetchClients(),
         CloudSyncService.fetchAllOwnerProfiles(),
         CloudSyncService.fetchClientInvoices(),
+        CloudSyncService.fetchBrokerTrucks(),
+        CloudSyncService.fetchDestinationConsignees(),
       ]);
       final cloudList = results[0] as List<IndentModel>;
       final cloudLrs = results[1] as List<LRModel>;
@@ -2421,6 +2423,7 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
     }
 
     const String newBrokerSentinel = "__NEW_BROKER__";
+    const String newTruckSentinel = "__NEW_TRUCK__";
     final truckController = TextEditingController(text: ind.assignedTruckNo);
     final driverController = TextEditingController(text: ind.assignedDriverName);
     final phoneController = TextEditingController(text: ind.assignedDriverPhone);
@@ -2428,12 +2431,8 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
 
     final existingBrokerNames = _brokers.map((b) => b.name.trim()).where((n) => n.isNotEmpty).toSet().toList()..sort();
     String? selectedBrokerOption = existingBrokerNames.contains(ind.brokerName.trim()) ? ind.brokerName.trim() : null;
-
     final newBrokerNameCtrl = TextEditingController();
-    final newBrokerPhoneCtrl = TextEditingController();
-    final newBrokerAcctCtrl = TextEditingController();
-    final newBrokerIfscCtrl = TextEditingController();
-    final newBrokerPanCtrl = TextEditingController();
+    bool addingNewTruck = false;
 
     const tonnageOptions = ["5.5 MT", "7.5 MT", "9 MT", "12 MT", "16 MT", "18 MT", "21 MT", "25 MT", "32FT SXL", "32FT MXL"];
     String selectedTonnage = tonnageOptions.contains(ind.assignedTonnage)
@@ -2447,6 +2446,10 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
         builder: (context, setDialogState) {
           final bool isAltSize = selectedTonnage.trim().toLowerCase() != ind.requiredTonnage.trim().toLowerCase();
           final bool addingNewBroker = selectedBrokerOption == newBrokerSentinel;
+          final effectiveBroker = addingNewBroker ? newBrokerNameCtrl.text.trim() : (selectedBrokerOption ?? "");
+          final brokerTrucks = effectiveBroker.isNotEmpty
+              ? CloudSyncService.getTrucksForBroker(effectiveBroker)
+              : const >[];
 
           return AlertDialog(
             title: Text(ind.assignedTruckNo.isNotEmpty ? "Change Truck (${ind.indentNo})" : "Assign Truck (${ind.indentNo})"),
@@ -2461,11 +2464,112 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                       color: Colors.red.shade50,
                       child: Text(validationError!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12)),
                     ),
-                  TextField(
-                    controller: truckController,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(labelText: "Truck / Lorry No *", border: OutlineInputBorder(), isDense: true),
+                  DropdownButtonFormField<String>(
+                    value: selectedBrokerOption,
+                    isExpanded: true,
+                    hint: const Text("-- 1. Select Broker --", style: TextStyle(fontSize: 12)),
+                    decoration: const InputDecoration(labelText: "1. Broker / Fleet Owner", border: OutlineInputBorder(), isDense: true),
+                    items: [
+                      ...existingBrokerNames.map((b) => DropdownMenuItem(value: b, child: Text(b, style: const TextStyle(fontSize: 12)))),
+                      const DropdownMenuItem(
+                        value: newBrokerSentinel,
+                        child: Text("+ Add New Broker", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.indigo)),
+                      ),
+                    ],
+                    onChanged: (val) => setDialogState(() {
+                      selectedBrokerOption = val;
+                      addingNewTruck = false;
+                    }),
                   ),
+                  if (addingNewBroker) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: newBrokerNameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: "New Broker Name *",
+                        helperText: "Bank & KYC details can be added/edited in Accounts Broker Master",
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setDialogState(() {}),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (brokerTrucks.isNotEmpty && !addingNewTruck) ...[
+                    Autocomplete<String>(
+                      key: ValueKey("truck_auto_${effectiveBroker}_${ind.indentNo}"),
+                      initialValue: TextEditingValue(text: truckController.text),
+                      optionsBuilder: (TextEditingValue tv) {
+                        final q = tv.text.trim().toUpperCase();
+                        final all = brokerTrucks.map((t) => t['truck_no'] ?? '').where((t) => t.isNotEmpty).toList();
+                        final filtered = q.isEmpty ? all : all.where((t) => t.contains(q)).toList();
+                        return [...filtered, newTruckSentinel];
+                      },
+                      displayStringForOption: (opt) => opt == newTruckSentinel ? "+ Add New Truck No." : opt,
+                      onSelected: (selection) {
+                        if (selection == newTruckSentinel) {
+                          setDialogState(() {
+                            addingNewTruck = true;
+                            truckController.clear();
+                            driverController.clear();
+                            phoneController.clear();
+                          });
+                        } else {
+                          final match = brokerTrucks.firstWhere(
+                            (t) => (t['truck_no'] ?? '').toUpperCase() == selection.toUpperCase(),
+                            orElse: () => const {},
+                          );
+                          setDialogState(() {
+                            truckController.text = selection;
+                            if ((match['driver_name'] ?? '').isNotEmpty) {
+                              driverController.text = match['driver_name']!;
+                            }
+                            if ((match['driver_phone'] ?? '').isNotEmpty) {
+                              phoneController.text = match['driver_phone']!;
+                            }
+                          });
+                        }
+                      },
+                      fieldViewBuilder: (context, textCtrl, focusNode, onFieldSubmitted) {
+                        return TextField(
+                          controller: textCtrl,
+                          focusNode: focusNode,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: InputDecoration(
+                            labelText: "2. Truck No. (${brokerTrucks.length} linked — type to filter)",
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.add_circle_outline),
+                              tooltip: "Add New Truck",
+                              onPressed: () => setDialogState(() {
+                                addingNewTruck = true;
+                                truckController.clear();
+                              }),
+                            ),
+                          ),
+                          onChanged: (v) => truckController.text = v.toUpperCase(),
+                        );
+                      },
+                    ),
+                  ] else ...[
+                    TextField(
+                      controller: truckController,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: InputDecoration(
+                        labelText: "2. Truck / Lorry No *",
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                        suffixIcon: brokerTrucks.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.list),
+                                tooltip: "Pick from Broker's Trucks",
+                                onPressed: () => setDialogState(() => addingNewTruck = false),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: selectedTonnage,
@@ -2486,41 +2590,22 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   const SizedBox(height: 8),
                   TextField(
                     controller: driverController,
-                    decoration: const InputDecoration(labelText: "Driver Name *", border: OutlineInputBorder(), isDense: true),
+                    decoration: const InputDecoration(
+                      labelText: "Driver Name * (updates truck link if changed)",
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: "Driver Mobile Number * (Shared with Gate)", border: OutlineInputBorder(), isDense: true),
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: selectedBrokerOption,
-                    isExpanded: true,
-                    hint: const Text("-- Select Broker (Optional) --", style: TextStyle(fontSize: 12)),
-                    decoration: const InputDecoration(labelText: "Broker / Fleet Owner", border: OutlineInputBorder(), isDense: true),
-                    items: [
-                      ...existingBrokerNames.map((b) => DropdownMenuItem(value: b, child: Text(b, style: const TextStyle(fontSize: 12)))),
-                      const DropdownMenuItem(
-                        value: newBrokerSentinel,
-                        child: Text("+ Add New Broker", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.indigo)),
-                      ),
-                    ],
-                    onChanged: (val) => setDialogState(() => selectedBrokerOption = val),
-                  ),
-                  if (addingNewBroker) ...[
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: newBrokerNameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: "New Broker Name *",
-                        helperText: "Bank & KYC details can be added/edited in Accounts Broker Master",
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                    decoration: const InputDecoration(
+                      labelText: "Driver Mobile Number * (updates truck link if changed)",
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: hireController,
@@ -2559,18 +2644,27 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                     final newBroker = BrokerMasterModel(
                       transporterId: CloudSyncService.activeTransporterId,
                       name: nbName,
-                      phone: newBrokerPhoneCtrl.text.trim(),
+                      phone: "",
                       address: "",
                       bankName: "Bank",
-                      accountNo: newBrokerAcctCtrl.text.trim(),
-                      ifsc: newBrokerIfscCtrl.text.trim().toUpperCase(),
-                      pan: newBrokerPanCtrl.text.trim().toUpperCase(),
+                      accountNo: "",
+                      ifsc: "",
+                      pan: "",
                     );
                     setState(() => _brokers.add(newBroker));
                     await CloudSyncService.postBroker(newBroker);
                     finalBrokerName = nbName;
                   } else if (selectedBrokerOption != null) {
                     finalBrokerName = selectedBrokerOption!;
+                  }
+
+                  if (finalBrokerName.isNotEmpty) {
+                    await CloudSyncService.upsertBrokerTruck(
+                      brokerName: finalBrokerName,
+                      truckNo: tNo,
+                      driverName: dName,
+                      driverPhone: dPhone,
+                    );
                   }
 
                   final double parsedHire = hireController.text.trim().isEmpty
@@ -2608,7 +2702,6 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
       ),
     );
   }
-
   String _computeNextFactorySerialLR(ClientMasterModel? client) {
     final prefix = (_ownerProfile.lrPrefix.trim().isNotEmpty
             ? _ownerProfile.lrPrefix.trim()
@@ -2713,9 +2806,77 @@ class _FieldStaffHomeScreenState extends State<FieldStaffHomeScreen> with Widget
                   const SizedBox(height: 8),
                   Text("Vehicle: ${ind.assignedTruckNo} (${ind.assignedTonnage}) -> ${ind.destination}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   const Divider(),
-                  TextField(
-                    controller: consigneeController,
-                    decoration: const InputDecoration(labelText: "Consignee Name & Address *", border: OutlineInputBorder(), isDense: true),
+                  Builder(
+                    builder: (context) {
+                      final masterCons = CloudSyncService.getConsigneesForDestination(
+                        selectedConsignorName,
+                        ind.destination,
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (masterCons.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              hint: const Text("-- Pick Saved Consignee for Destination --", style: TextStyle(fontSize: 12)),
+                              decoration: const InputDecoration(
+                                labelText: "Destination Consignee Master",
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                              items: masterCons.map((mc) {
+                                final label = (mc['address'] ?? '').isNotEmpty
+                                    ? "${mc['name']} — ${mc['address']}"
+                                    : (mc['name'] ?? '');
+                                return DropdownMenuItem(
+                                  value: mc['id'],
+                                  child: Text(label, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
+                                );
+                              }).toList(),
+                              onChanged: (idVal) {
+                                final hit = masterCons.firstWhere((m) => m['id'] == idVal, orElse: () => const {});
+                                if (hit.isNotEmpty) {
+                                  final cName = hit['name'] ?? '';
+                                  final cAddr = hit['address'] ?? '';
+                                  consigneeController.text = cAddr.isNotEmpty ? "$cName, $cAddr" : cName;
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                          TextField(
+                            controller: consigneeController,
+                            decoration: const InputDecoration(labelText: "Consignee Name & Address *", border: OutlineInputBorder(), isDense: true),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              icon: const Icon(Icons.bookmark_add_outlined, size: 15),
+                              label: const Text("Save to Destination-Consignee Master", style: TextStyle(fontSize: 11)),
+                              onPressed: () async {
+                                final raw = consigneeController.text.trim();
+                                if (raw.isEmpty) return;
+                                final splitIdx = raw.indexOf(',');
+                                final cName = splitIdx > 0 ? raw.substring(0, splitIdx).trim() : raw;
+                                final cAddr = splitIdx > 0 ? raw.substring(splitIdx + 1).trim() : ind.destination;
+                                await CloudSyncService.upsertDestinationConsignee(
+                                  clientName: selectedConsignorName,
+                                  destination: ind.destination,
+                                  consigneeName: cName,
+                                  consigneeAddress: cAddr,
+                                );
+                                setModalState(() {});
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text("Saved $cName to ${ind.destination} consignees.")),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   Row(
