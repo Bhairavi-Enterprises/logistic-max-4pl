@@ -2074,7 +2074,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                           children: [
                             IconButton(
                               icon: const Icon(Icons.edit_outlined, color: Colors.indigo),
-                              onPressed: () => _openDestinationConsigneeDialog(existing: r),
+                              onPressed: () => _openDestinationConsigneeDialog(existing: Map<String, String>.from(r)),
                             ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline, color: Colors.red),
