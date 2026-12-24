@@ -62,23 +62,26 @@ jobs:
               else:
                   raise FileNotFoundError(f'Missing required Dart file: {dst} (or {src_alt})')
 
+          # Use chr(60) and chr(62) so angle brackets are never stripped by editors or filters
+          LT = chr(60)
+          GT = chr(62)
+          MAP_STR = f'{LT}Map{LT}String, String{GT}{GT}'
+          MAP_DYN = f'{LT}Map{LT}String, dynamic{GT}{GT}'
+
           for fname in dart_files:
               p = os.path.join('lib', fname)
               with open(p, 'r', encoding='utf-8') as f:
                   txt = f.read()
               txt = re.sub(r'\[cite:[^\]]*\]', '', txt)
-              txt = re.sub(r'static\s+Future<List[^>\n]*>\s+_readQueue\(\)\s+async\s*\{', 'static Future<List<dynamic>> _readQueue() async {', txt)
+              txt = re.sub(r'static\s+Future<List[^ >\n]*>\s+_readQueue\(\)\s+async\s*\{', 'static Future<List<dynamic>> _readQueue() async {', txt)
               txt = re.sub(r'static\s+Future<void>\s+_writeQueue\([^)\n]*\)\s+async\s*\{', 'static Future<void> _writeQueue(List<dynamic> list) async {', txt)
               txt = re.sub(r'final\s+[^;\n]*remaining\s*=\s*[^;\n]*\[\];', 'var remaining = [];', txt)
               txt = re.sub(r'return\s+>+\[\];', 'return [];', txt)
-              txt = re.sub(r':\s*const\s*>+\s*\[\]', ': const >[]', txt)
-              txt = re.sub(r'const\s*>+\s*\[\]', 'const >[]', txt)
-              txt = re.sub(r'Map<String,\s*List>>', 'Map<String, List>>', txt)
-              txt = re.sub(r'List>\.from\(', 'List>.from(', txt)
-              txt = re.sub(r'whereType\(\)', 'whereType()', txt)               
-              txt = re.sub(r'Map<String,\s*List>>', 'Map<String, List>>', txt)
-              txt = re.sub(r'List>\.from\(', 'List>.from(', txt)
-              txt = re.sub(r'whereType\(\)', 'whereType()', txt)
+              txt = re.sub(r':\s*const\s*>+\s*\[\]', f': const {MAP_DYN}[]', txt)
+              txt = re.sub(r'const\s*>+\s*\[\]', f'const {MAP_DYN}[]', txt)
+              txt = re.sub(r'Map<String,\s*List>>', f'Map<String, List{MAP_STR}>', txt)
+              txt = re.sub(r'List>\.from\(', f'List{MAP_STR}.from(', txt)
+              txt = re.sub(r'whereType\(\)', f'whereType<{LT}Map{GT}>()', txt)
               with open(p, 'w', encoding='utf-8') as f:
                   f.write(txt)
 
