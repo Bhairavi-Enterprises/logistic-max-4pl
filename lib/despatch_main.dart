@@ -110,7 +110,7 @@ class _DespatchHomeScreenState extends State<DespatchHomeScreen> with WidgetsBin
     final activeClient = _activeClient;
     final clientTrns = activeClient != null
         ? CloudSyncService.getClientTransporters(activeClient.name)
-        : const >[];
+        : const &lt;Map&lt;String, dynamic&gt;&gt;[];
     if (clientTrns.isEmpty) {
       return List<TransporterTenantModel>.from(_tenants);
     }
