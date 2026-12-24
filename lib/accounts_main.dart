@@ -868,7 +868,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
                   children: [
                     Text("Beneficiary: ${memo.advancePayeeName}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.indigo)),
                     Text("Role: ${memo.advancePayeeRole} • Memo Advance: ₹${memo.advanceAmount.toInt()}", style: const TextStyle(fontSize: 12)),
-                    Text("Total Agreed Hire Price: ₹${memo.hireCharge.toInt()}", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.brown.shade900)),
+                    Text("Total Agreed Hire Price: ₹${memo.hireCharge.toInt()}", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.brown.shade900)),
                   ],
                 ),
               ),
