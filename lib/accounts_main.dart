@@ -2021,7 +2021,7 @@ class _AccountsHomeScreenState extends State<AccountsHomeScreen> with WidgetsBin
 
 
   Widget _buildDestinationConsigneesMaster() {
-    final rows = >[];
+    final rows = const >[];
     for (final c in _clients) {
       final dests = c.destinations.map((d) => d.city.trim().toUpperCase()).where((s) => s.isNotEmpty).toSet().toList()..sort();
       for (final dest in dests) {
